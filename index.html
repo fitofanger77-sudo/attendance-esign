@@ -1012,6 +1012,11 @@
       gap: 12px;
       align-items: center;
     }
+    .preview-btn-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
     .slider-item { display: flex; flex-direction: column; gap: 3px; }
     .slider-label { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 800; color: #78350f; }
     .slider-item input[type="range"] { width: 100%; accent-color: #d97706; cursor: pointer; }
@@ -1128,6 +1133,7 @@
       .drive-select { max-width: 135px; min-width: 82px; font-size: 12px; }
       .btn-label-hide-sm { display: none; }
       .preview-controls { grid-template-columns: repeat(2, 1fr); }
+      .preview-btn-group { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     }
   </style>
 </head>
@@ -1422,8 +1428,8 @@
 
       <div class="preview-controls">
         <div class="slider-item">
-          <div class="slider-label"><span>X 위치</span><span id="lblOffsetX" class="tabular-nums">+10 pt</span></div>
-          <input type="range" id="sliderOffsetX" min="-40" max="50" step="1" value="10" />
+          <div class="slider-label"><span>X 위치</span><span id="lblOffsetX" class="tabular-nums">+4 pt</span></div>
+          <input type="range" id="sliderOffsetX" min="-40" max="50" step="1" value="4" />
         </div>
         <div class="slider-item">
           <div class="slider-label"><span>Y 위치</span><span id="lblOffsetY" class="tabular-nums">0 pt</span></div>
@@ -1434,10 +1440,13 @@
           <input type="range" id="sliderScale" min="60" max="140" step="5" value="95" />
         </div>
         <div class="slider-item">
-          <div class="slider-label"><span>선 진하기</span><span id="lblBoldness" class="tabular-nums">2.8x</span></div>
-          <input type="range" id="sliderBoldness" min="1.5" max="4.5" step="0.1" value="2.8" />
+          <div class="slider-label"><span>선 진하기</span><span id="lblBoldness" class="tabular-nums">3.9x</span></div>
+          <input type="range" id="sliderBoldness" min="1.5" max="4.5" step="0.1" value="3.9" />
         </div>
-        <button type="button" id="btnResetPreviewOpts" class="btn btn-light" style="min-height:34px;">기본값</button>
+        <div class="preview-btn-group">
+          <button type="button" id="btnResetPreviewOpts" class="btn btn-light" style="min-height:34px;">기본값</button>
+          <button type="button" id="btnSavePreviewOpts" class="btn btn-primary" style="min-height:34px;">💾 세팅 저장</button>
+        </div>
       </div>
 
       <div id="previewCanvasArea" class="preview-canvas-area"></div>
@@ -1772,6 +1781,8 @@
       const PUBLIC_APP_URL = ''; // 선택 사항: GitHub Pages 등 배포된 https:// 주소 (비워두면 현재 접속 주소 자동 사용)
       const AUTH_CACHE_KEY = 'att_esign_auth_v1';
       const SHEET_CACHE_KEY = 'att_esign_sheet_v1';
+      const PDF_OPTS_CACHE_KEY = 'att_esign_pdf_opts_v1';
+      const UI_PREFS_CACHE_KEY = 'att_esign_ui_prefs_v1';
       
       const GAS_CODE_SOURCE = [
         '/**',
@@ -1823,6 +1834,7 @@
         '',
         '    if (action === "getConfig") return handleGetConfig();',
         '    if (action === "saveConfig") return handleSaveConfig(req.config || {});',
+        '    if (action === "savePdfOpts") return handleSavePdfOpts(req.pdfOpts || {});',
         '    if (action === "sendTestEmail") return handleSendTestEmail(req.email);',
         '    if (action === "createSubfolder") return handleCreateSubfolder(req.name);',
         '    if (action === "listFolders") return handleListFolders();',
@@ -1856,7 +1868,8 @@
         '    notifyEmail: "",',
         '    attendanceSheetId: "",',
         '    attendanceSheetName: "출결",',
-        '    publicAppUrl: ""',
+        '    publicAppUrl: "",',
+        '    pdfOpts: null',
         '  };',
         '  try {',
         '    const raw = PropertiesService.getScriptProperties().getProperty(CONFIG_PROP_KEY);',
@@ -1925,7 +1938,8 @@
         '      attendanceSheetId: cfg.attendanceSheetId || "",',
         '      attendanceSheetName: cfg.attendanceSheetName || "출결",',
         '      attendanceSheetTitle: sheetTitle,',
-        '      publicAppUrl: cfg.publicAppUrl || ""',
+        '      publicAppUrl: cfg.publicAppUrl || "",',
+        '      pdfOpts: cfg.pdfOpts || null',
         '    }',
         '  });',
         '}',
@@ -1965,6 +1979,22 @@
         '  persistConfig(cfg);',
         '  ensureRootFolder();',
         '  return handleGetConfig();',
+        '}',
+        '',
+        'function handleSavePdfOpts(opts) {',
+        '  const cfg = loadStoredConfig();',
+        '  const ox = Number(opts && opts.offsetX);',
+        '  const oy = Number(opts && opts.offsetY);',
+        '  const sc = Number(opts && opts.scale);',
+        '  const bd = Number(opts && opts.boldness);',
+        '  cfg.pdfOpts = {',
+        '    offsetX: isNaN(ox) ? 4 : Math.max(-40, Math.min(50, Math.round(ox))),',
+        '    offsetY: isNaN(oy) ? 0 : Math.max(-25, Math.min(25, Math.round(oy))),',
+        '    scale: isNaN(sc) ? 95 : Math.max(60, Math.min(140, Math.round(sc))),',
+        '    boldness: isNaN(bd) ? 3.9 : Math.max(1.5, Math.min(4.5, Number(bd.toFixed(1))))',
+        '  };',
+        '  persistConfig(cfg);',
+        '  return jsonRes({ ok: true, pdfOpts: cfg.pdfOpts });',
         '}',
         '',
         'function handleSendTestEmail(overrideEmail) {',
@@ -2536,7 +2566,52 @@
         '}'
       ].join('\n');
 
-      const DEFAULT_PDF_OPTS = { offsetX: 10, offsetY: 0, scale: 95, boldness: 2.8 };
+      const DEFAULT_PDF_OPTS = { offsetX: 4, offsetY: 0, scale: 95, boldness: 3.9 };
+      const DEFAULT_UI_PREFS = { scoreRatio: 38, fontScale: 135, sigGuideMode: 'student' };
+
+      function sanitizePdfOpts(raw) {
+        if (!raw || typeof raw !== 'object') return { ...DEFAULT_PDF_OPTS };
+        const ox = Number(raw.offsetX);
+        const oy = Number(raw.offsetY);
+        const sc = Number(raw.scale);
+        const bd = Number(raw.boldness);
+        return {
+          offsetX: Number.isFinite(ox) ? Math.max(-40, Math.min(50, Math.round(ox))) : DEFAULT_PDF_OPTS.offsetX,
+          offsetY: Number.isFinite(oy) ? Math.max(-25, Math.min(25, Math.round(oy))) : DEFAULT_PDF_OPTS.offsetY,
+          scale: Number.isFinite(sc) ? Math.max(60, Math.min(140, Math.round(sc))) : DEFAULT_PDF_OPTS.scale,
+          boldness: Number.isFinite(bd) ? Math.max(1.5, Math.min(4.5, Number(bd.toFixed(1)))) : DEFAULT_PDF_OPTS.boldness
+        };
+      }
+
+      function loadCachedPdfOpts() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(PDF_OPTS_CACHE_KEY) || 'null');
+          if (raw && typeof raw === 'object') return sanitizePdfOpts(raw);
+        } catch (_) {}
+        return { ...DEFAULT_PDF_OPTS };
+      }
+
+      function saveCachedPdfOpts(opts) {
+        try { localStorage.setItem(PDF_OPTS_CACHE_KEY, JSON.stringify(sanitizePdfOpts(opts))); } catch (_) {}
+      }
+
+      function loadCachedUiPrefs() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(UI_PREFS_CACHE_KEY) || 'null');
+          if (raw && typeof raw === 'object') {
+            return {
+              scoreRatio: Number.isFinite(Number(raw.scoreRatio)) ? Math.max(25, Math.min(65, Number(raw.scoreRatio))) : DEFAULT_UI_PREFS.scoreRatio,
+              fontScale: Number.isFinite(Number(raw.fontScale)) ? Math.max(90, Math.min(160, Number(raw.fontScale))) : DEFAULT_UI_PREFS.fontScale,
+              sigGuideMode: ['student', 'fixed', 'box', 'none'].includes(raw.sigGuideMode) ? raw.sigGuideMode : DEFAULT_UI_PREFS.sigGuideMode
+            };
+          }
+        } catch (_) {}
+        return { ...DEFAULT_UI_PREFS };
+      }
+
+      function saveCachedUiPrefs(prefs) {
+        try { localStorage.setItem(UI_PREFS_CACHE_KEY, JSON.stringify(prefs)); } catch (_) {}
+      }
 
       const PDFJS_CMAP_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/';
       if (window.pdfjsLib) {
@@ -2590,8 +2665,8 @@
           orphanedRecords: [],
           filterMode: 'all',
           searchQuery: '',
-          pdfOpts: { ...DEFAULT_PDF_OPTS },
-          uiPrefs: { scoreRatio: 38, fontScale: 135, sigGuideMode: 'student' },
+          pdfOpts: loadCachedPdfOpts(),
+          uiPrefs: loadCachedUiPrefs(),
           lastSignedPdfBytes: null
         };
       }
@@ -2693,6 +2768,7 @@
         lblScale: document.getElementById('lblScale'),
         lblBoldness: document.getElementById('lblBoldness'),
         btnResetPreviewOpts: document.getElementById('btnResetPreviewOpts'),
+        btnSavePreviewOpts: document.getElementById('btnSavePreviewOpts'),
         previewCanvasArea: document.getElementById('previewCanvasArea'),
         btnUploadDrivePdf: document.getElementById('btnUploadDrivePdf'),
         btnLocalDownloadPdf: document.getElementById('btnLocalDownloadPdf'),
@@ -3327,6 +3403,7 @@
         els.fontPresetBtns.forEach(b => b.classList.toggle('active', Number(b.dataset.font) === fontScale));
 
         els.guideModeBtns.forEach(b => b.classList.toggle('active', b.dataset.guideMode === state.uiPrefs.sigGuideMode));
+        saveCachedUiPrefs(state.uiPrefs);
         updateSigGuideOverlay();
         requestAnimationFrame(() => { resizeCanvas(); updateSigGuideFontSize(); });
       }
@@ -4065,9 +4142,10 @@
         els.sliderOffsetY.value = String(state.pdfOpts.offsetY);
         els.sliderScale.value = String(state.pdfOpts.scale);
         els.sliderBoldness.value = String(state.pdfOpts.boldness);
-        const sign = state.pdfOpts.offsetX > 0 ? '+' : '';
-        els.lblOffsetX.textContent = `${sign}${state.pdfOpts.offsetX} pt`;
-        els.lblOffsetY.textContent = `${state.pdfOpts.offsetY} pt`;
+        const signX = state.pdfOpts.offsetX > 0 ? '+' : '';
+        const signY = state.pdfOpts.offsetY > 0 ? '+' : '';
+        els.lblOffsetX.textContent = `${signX}${state.pdfOpts.offsetX} pt`;
+        els.lblOffsetY.textContent = `${signY}${state.pdfOpts.offsetY} pt`;
         els.lblScale.textContent = `${state.pdfOpts.scale}%`;
         els.lblBoldness.textContent = `${state.pdfOpts.boldness.toFixed(1)}x`;
       }
@@ -4558,6 +4636,41 @@
       els.btnResetPreviewOpts.addEventListener('click', () => {
         state.pdfOpts = { ...DEFAULT_PDF_OPTS };
         schedulePreviewUpdate();
+        showToast('기본 세팅값(+4pt, 0pt, 95%, 3.9x)으로 되돌렸습니다.', 'info');
+      });
+
+      els.btnSavePreviewOpts.addEventListener('click', async () => {
+        const cleanOpts = sanitizePdfOpts(state.pdfOpts);
+        state.pdfOpts = cleanOpts;
+        saveCachedPdfOpts(cleanOpts);
+
+        const signX = cleanOpts.offsetX > 0 ? '+' : '';
+        const signY = cleanOpts.offsetY > 0 ? '+' : '';
+        const summary = `X ${signX}${cleanOpts.offsetX}pt · Y ${signY}${cleanOpts.offsetY}pt · ${cleanOpts.scale}% · ${cleanOpts.boldness.toFixed(1)}x`;
+
+        if (state.mode !== 'cloud') {
+          showToast(`💾 세팅값이 이 기기에 저장되었습니다! (${summary})`, 'success');
+          return;
+        }
+
+        const btn = els.btnSavePreviewOpts;
+        btn.disabled = true;
+        btn.textContent = '⏳ 저장 중...';
+        try {
+          const res = await callGasApi('savePdfOpts', { pdfOpts: cleanOpts });
+          if (res && res.pdfOpts) {
+            state.serverConfig.pdfOpts = res.pdfOpts;
+            state.pdfOpts = sanitizePdfOpts(res.pdfOpts);
+            saveCachedPdfOpts(state.pdfOpts);
+          }
+          showToast(`💾 세팅값이 서버와 기기에 모두 저장되었습니다! (${summary})`, 'success');
+        } catch (_) {
+          // 구버전 Code.gs 환경이어도 로컬 저장은 정상 완료됨
+          showToast(`💾 세팅값이 이 기기에 저장되었습니다! (${summary})`, 'success');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '💾 세팅 저장';
+        }
       });
 
       els.btnUploadDrivePdf.addEventListener('click', async () => {
@@ -4865,6 +4978,10 @@
         state.serverConfig = { ...state.serverConfig, ...cfg };
         state.sheetId = cfg.attendanceSheetId || '';
         state.sheetTabName = cfg.attendanceSheetName || '출결';
+        if (cfg.pdfOpts && typeof cfg.pdfOpts === 'object') {
+          state.pdfOpts = sanitizePdfOpts(cfg.pdfOpts);
+          saveCachedPdfOpts(state.pdfOpts);
+        }
       }
 
       async function loadServerConfig(silent = false) {
