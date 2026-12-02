@@ -1484,7 +1484,8 @@
           </label>
           <div class="form-field">
             <label for="cfgNotifyEmail" class="form-label">알림 받을 이메일 주소</label>
-            <input type="email" id="cfgNotifyEmail" class="form-input" style="padding:8px 11px; font-size:13px;" placeholder="비워두면 내 구글 계정으로 자동 발송" />
+            <input type="email" id="cfgNotifyEmail" class="form-input" style="padding:8px 11px; font-size:13px;" placeholder="이메일 직접 입력 (공란이면 메일 미발송)" />
+            <div class="config-hint">이메일 주소를 직접 입력한 경우에만 발송되며, 공란으로 두면 알림 메일이 발송되지 않습니다.</div>
           </div>
         </div>
 
@@ -1644,8 +1645,7 @@
         '    try { SpreadsheetApp.openById(sheetsIt.next().getId()).getName(); } catch (e) {}',
         '  }',
         '  const quota = MailApp.getRemainingDailyQuota();',
-        '  const email = Session.getEffectiveUser().getEmail();',
-        '  Logger.log("권한 승인 완료! 기본 폴더: " + root.getName() + " (" + root.getUrl() + ") / 계정: " + email + " / 남은 메일 한도: " + quota);',
+        '  Logger.log("권한 승인 완료! 기본 폴더: " + root.getName() + " (" + root.getUrl() + ") / 남은 메일 한도: " + quota);',
         '}',
         '',
         'function doGet() {',
@@ -1744,10 +1744,18 @@
         '  return folder;',
         '}',
         '',
+        'function formatKstDateTime(val) {',
+        '  if (!val) return "";',
+        '  const s = String(val).trim();',
+        '  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s)) return s;',
+        '  const d = new Date(s);',
+        '  if (isNaN(d.getTime())) return s;',
+        '  return Utilities.formatDate(d, "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");',
+        '}',
+        '',
         'function handleGetConfig() {',
         '  const cfg = loadStoredConfig();',
         '  const root = ensureRootFolder();',
-        '  const ownerEmail = Session.getEffectiveUser().getEmail() || "";',
         '  let sheetTitle = "";',
         '  if (cfg.attendanceSheetId) {',
         '    try { sheetTitle = SpreadsheetApp.openById(cfg.attendanceSheetId).getName(); } catch (e) {}',
@@ -1761,7 +1769,6 @@
         '      password: cfg.password || "",',
         '      notifyEnabled: cfg.notifyEnabled !== false,',
         '      notifyEmail: cfg.notifyEmail || "",',
-        '      ownerEmail: ownerEmail,',
         '      attendanceSheetId: cfg.attendanceSheetId || "",',
         '      attendanceSheetName: cfg.attendanceSheetName || "출결",',
         '      attendanceSheetTitle: sheetTitle,',
@@ -1809,8 +1816,8 @@
         '',
         'function handleSendTestEmail(overrideEmail) {',
         '  const cfg = loadStoredConfig();',
-        '  const target = String(overrideEmail || "").trim() || cfg.notifyEmail || Session.getEffectiveUser().getEmail();',
-        '  if (!target) return jsonRes({ ok: false, error: "받을 이메일 주소를 확인할 수 없습니다." });',
+        '  const target = String(overrideEmail || "").trim() || String(cfg.notifyEmail || "").trim();',
+        '  if (!target) return jsonRes({ ok: false, error: "알림 받을 이메일 주소를 먼저 입력해 주세요." });',
         '  const kstNow = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");',
         '  MailApp.sendEmail({',
         '    to: target,',
@@ -1994,12 +2001,29 @@
         '  const lock = LockService.getScriptLock();',
         '  if (!lock.tryLock(15000)) return jsonRes({ ok: false, error: "다른 기기에서 저장 중입니다." });',
         '  try {',
+        '    const kstNow = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");',
         '    const folder = DriveApp.getFolderById(folderId);',
         '    const allSigs = readJsonFile(folder, SIG_FILE_NAME);',
         '    if (!allSigs[pdfFileName]) allSigs[pdfFileName] = {};',
-        '    allSigs[pdfFileName][studentKey] = signature;',
+        '    const sigToSave = Object.assign({}, signature || {}, { updatedAt: kstNow });',
+        '    allSigs[pdfFileName][studentKey] = sigToSave;',
         '    writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
-        '    return jsonRes({ ok: true });',
+        '',
+        '    // 교실에서 서명 저장 시 기존에 발급한 해당 학생의 원격 링크 즉시 자동 만료',
+        '    const root = ensureRootFolder();',
+        '    const tokens = readJsonFile(root, TOKEN_FILE_NAME);',
+        '    let expiredCount = 0;',
+        '    Object.keys(tokens).forEach(function (k) {',
+        '      const t = tokens[k];',
+        '      if (t && t.folderId === folderId && t.pdfFileName === pdfFileName && t.studentKey === studentKey && !t.expiredByClassroom) {',
+        '        t.expiredByClassroom = true;',
+        '        t.signedAt = kstNow;',
+        '        t.expiresAt = Date.now() - 1000;',
+        '        expiredCount++;',
+        '      }',
+        '    });',
+        '    if (expiredCount > 0) writeJsonFile(root, TOKEN_FILE_NAME, tokens);',
+        '    return jsonRes({ ok: true, updatedAt: kstNow, expiredLinks: expiredCount });',
         '  } finally { lock.releaseLock(); }',
         '}',
         '',
@@ -2036,7 +2060,11 @@
         '    const tokens = readJsonFile(root, TOKEN_FILE_NAME);',
         '    const now = Date.now();',
         '    Object.keys(tokens).forEach(function (k) {',
-        '      if (tokens[k].expiresAt && tokens[k].expiresAt < now) delete tokens[k];',
+        '      const t = tokens[k];',
+        '      if (!t) { delete tokens[k]; return; }',
+        '      const expiredOverDay = t.expiresAt && (t.expiresAt + 24 * 60 * 60 * 1000 < now);',
+        '      const sameStudent = t.folderId === req.folderId && t.pdfFileName === req.pdfFileName && t.studentKey === req.studentKey;',
+        '      if (expiredOverDay || sameStudent) delete tokens[k];',
         '    });',
         '    const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "").substring(0, 32);',
         '    const expiresAt = now + TOKEN_EXPIRE_DAYS * 24 * 60 * 60 * 1000;',
@@ -2055,7 +2083,11 @@
         '  if (!token) return jsonRes({ ok: false, error: "링크 토큰이 없습니다." });',
         '  const tokens = readJsonFile(ensureRootFolder(), TOKEN_FILE_NAME);',
         '  const rec = tokens[token];',
-        '  if (!rec) return jsonRes({ ok: false, error: "존재하지 않는 링크입니다." });',
+        '  if (!rec) return jsonRes({ ok: false, error: "존재하지 않거나 만료된 링크입니다." });',
+        '  if (rec.expiredByClassroom) {',
+        '    const doneTime = formatKstDateTime(rec.signedAt);',
+        '    return jsonRes({ ok: false, error: "이미 서명이 완료되어 자동으로 만료된 링크입니다." + (doneTime ? " (완료 시각: " + doneTime + ")" : "") });',
+        '  }',
         '  if (rec.expiresAt && rec.expiresAt < Date.now()) return jsonRes({ ok: false, error: "유효기간(7일)이 만료된 링크입니다." });',
         '  return jsonRes({ ok: true, docSummary: rec.docSummary || "학급별 출결현황 확인" });',
         '}',
@@ -2063,16 +2095,22 @@
         'function handleVerifyRemoteStudent(token, inputName) {',
         '  const tokens = readJsonFile(ensureRootFolder(), TOKEN_FILE_NAME);',
         '  const rec = tokens[token];',
-        '  if (!rec || (rec.expiresAt && rec.expiresAt < Date.now())) return jsonRes({ ok: false, error: "유효하지 않거나 만료된 링크입니다." });',
+        '  if (!rec) return jsonRes({ ok: false, error: "존재하지 않거나 만료된 링크입니다." });',
+        '  if (rec.expiredByClassroom) {',
+        '    const doneTime = formatKstDateTime(rec.signedAt);',
+        '    return jsonRes({ ok: false, error: "이미 서명이 완료되어 자동으로 만료된 링크입니다." + (doneTime ? " (완료 시각: " + doneTime + ")" : "") });',
+        '  }',
+        '  if (rec.expiresAt && rec.expiresAt < Date.now()) return jsonRes({ ok: false, error: "유효기간(7일)이 만료된 링크입니다." });',
         '  if (String(inputName || "").replace(/\\s+/g, "") !== String(rec.name || "").replace(/\\s+/g, "")) {',
         '    return jsonRes({ ok: false, error: "성명이 일치하지 않습니다. 정확히 다시 입력해 주세요." });',
         '  }',
         '  const allSigs = readJsonFile(DriveApp.getFolderById(rec.folderId), SIG_FILE_NAME);',
         '  const savedSig = allSigs[rec.pdfFileName] && allSigs[rec.pdfFileName][rec.studentKey];',
+        '  const kstSignedAt = formatKstDateTime(rec.signedAt || (savedSig && savedSig.updatedAt ? savedSig.updatedAt : ""));',
         '  return jsonRes({',
         '    ok: true, banNo: rec.banNo, name: rec.name, docSummary: rec.docSummary,',
         '    domains: rec.domains, detailLogs: rec.detailLogs || [], total: rec.total, alreadySigned: Boolean(savedSig),',
-        '    signedAt: rec.signedAt || (savedSig && savedSig.updatedAt ? savedSig.updatedAt : "")',
+        '    signedAt: kstSignedAt',
         '  });',
         '}',
         '',
@@ -2083,35 +2121,53 @@
         '    const root = ensureRootFolder();',
         '    const tokens = readJsonFile(root, TOKEN_FILE_NAME);',
         '    const rec = tokens[token];',
-        '    if (!rec || (rec.expiresAt && rec.expiresAt < Date.now())) return jsonRes({ ok: false, error: "유효하지 않거나 만료된 링크입니다." });',
+        '    if (!rec) return jsonRes({ ok: false, error: "존재하지 않거나 만료된 링크입니다." });',
+        '    if (rec.expiredByClassroom) {',
+        '      const doneTime = formatKstDateTime(rec.signedAt);',
+        '      return jsonRes({ ok: false, alreadySigned: true, signedAt: doneTime, error: "이미 서명이 완료되어 자동으로 만료된 링크입니다." });',
+        '    }',
+        '    if (rec.expiresAt && rec.expiresAt < Date.now()) return jsonRes({ ok: false, error: "유효기간(7일)이 만료된 링크입니다." });',
         '    if (String(inputName || "").replace(/\\s+/g, "") !== String(rec.name || "").replace(/\\s+/g, "")) {',
         '      return jsonRes({ ok: false, error: "본인 확인 정보가 일치하지 않습니다." });',
         '    }',
         '    const folder = DriveApp.getFolderById(rec.folderId);',
         '    const allSigs = readJsonFile(folder, SIG_FILE_NAME);',
         '    if (!allSigs[rec.pdfFileName]) allSigs[rec.pdfFileName] = {};',
+        '',
+        '    // 서버 덮어쓰기 차단: 이미 등록된 서명이 있으면 덮어쓰지 않고 즉시 차단',
+        '    const existingSig = allSigs[rec.pdfFileName][rec.studentKey];',
+        '    if (existingSig) {',
+        '      const existingTime = formatKstDateTime(existingSig.updatedAt || rec.signedAt);',
+        '      return jsonRes({',
+        '        ok: false,',
+        '        alreadySigned: true,',
+        '        signedAt: existingTime,',
+        '        error: "이미 서명이 완료되어 기존 서명을 덮어쓸 수 없습니다."',
+        '      });',
+        '    }',
+        '',
+        '    const kstNow = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");',
         '    allSigs[rec.pdfFileName][rec.studentKey] = {',
         '      banNo: rec.banNo, name: rec.name, strokes: signature.strokes || [],',
-        '      aspect: signature.aspect || 2.2, updatedAt: new Date().toISOString()',
+        '      aspect: signature.aspect || 2.2, updatedAt: kstNow',
         '    };',
         '    writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
-        '    const kstNow = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");',
         '    rec.signedAt = kstNow;',
         '    writeJsonFile(root, TOKEN_FILE_NAME, tokens);',
+        '',
+        '    // 알림 이메일은 통합 설정에 직접 주소를 입력한 경우에만 발송 (공란 시 미발송)',
         '    try {',
         '      const cfg = loadStoredConfig();',
-        '      if (cfg.notifyEnabled !== false) {',
-        '        const toEmail = cfg.notifyEmail || Session.getEffectiveUser().getEmail();',
-        '        if (toEmail) {',
-        '          MailApp.sendEmail({',
-        '            to: toEmail,',
-        '            subject: "[출결확인 원격 서명 완료] " + rec.banNo + "번 " + rec.name,',
-        '            body: "학생의 출결현황 확인 및 전자서명이 완료되었습니다.\\n\\n"',
-        '              + "- 문서: " + (rec.docSummary || rec.pdfFileName) + "\\n"',
-        '              + "- 학생: " + rec.banNo + "번 " + rec.name + "\\n"',
-        '              + "- 제출 시각: " + kstNow',
-        '          });',
-        '        }',
+        '      const toEmail = String(cfg.notifyEmail || "").trim();',
+        '      if (cfg.notifyEnabled !== false && toEmail) {',
+        '        MailApp.sendEmail({',
+        '          to: toEmail,',
+        '          subject: "[출결확인 원격 서명 완료] " + rec.banNo + "번 " + rec.name,',
+        '          body: "학생의 출결현황 확인 및 전자서명이 완료되었습니다.\\n\\n"',
+        '            + "- 문서: " + (rec.docSummary || rec.pdfFileName) + "\\n"',
+        '            + "- 학생: " + rec.banNo + "번 " + rec.name + "\\n"',
+        '            + "- 제출 시각: " + kstNow',
+        '        });',
         '      }',
         '    } catch (mailErr) {}',
         '    return jsonRes({ ok: true, signedAt: kstNow });',
@@ -2156,7 +2212,6 @@
             password: '',
             notifyEnabled: true,
             notifyEmail: '',
-            ownerEmail: '',
             attendanceSheetId: '',
             attendanceSheetName: '출결',
             attendanceSheetTitle: '',
@@ -3012,6 +3067,21 @@
         };
       }
 
+      function formatNowKst() {
+        try {
+          const parts = new Intl.DateTimeFormat('sv-SE', {
+            timeZone: 'Asia/Seoul',
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit',
+            hour12: false
+          }).formatToParts(new Date());
+          const get = (t) => (parts.find(p => p.type === t) || {}).value || '00';
+          return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}:${get('second')}`;
+        } catch (_) {
+          return new Date().toISOString();
+        }
+      }
+
       function formatDateWithWeekday(isoDate) {
         const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
         if (!m) return isoDate || '';
@@ -3220,7 +3290,7 @@
             name: st.name,
             strokes: strokes.map(s => ({ points: s.points.map(p => ({ x: p.x, y: p.y })) })),
             aspect,
-            updatedAt: new Date().toISOString()
+            updatedAt: formatNowKst()
           };
         } else if (state.signatures[key]) {
           sigPayload = state.signatures[key];
@@ -3649,7 +3719,14 @@
           });
           if (!res.ok) throw new Error(`서버 응답 오류 (HTTP ${res.status})`);
           const data = JSON.parse(await res.text());
-          if (!data.ok) throw new Error(data.error || '요청 처리에 실패했습니다.');
+          if (!data.ok) {
+            const err = new Error(data.error || '요청 처리에 실패했습니다.');
+            if (data.alreadySigned) {
+              err.alreadySigned = true;
+              err.signedAt = data.signedAt || '';
+            }
+            throw err;
+          }
           return data;
         }
 
@@ -3835,14 +3912,21 @@
             const aspect = rect.height > 0 ? Number((rect.width / rect.height).toFixed(3)) : 2.2;
             await callRemoteGas('submitRemoteSignature', {
               inputName: verifiedName,
-              signature: { strokes: rStrokes, aspect, updatedAt: new Date().toISOString() }
+              signature: { strokes: rStrokes, aspect, updatedAt: formatNowKst() }
             });
             signPanel.classList.add('hidden');
             doneCard.classList.remove('hidden');
           } catch (err) {
-            showToast(`제출 실패: ${err.message}`, 'error');
-            btnSub.disabled = false;
-            btnSub.textContent = '✓ 확인 및 서명 제출';
+            if (err && err.alreadySigned) {
+              document.getElementById('remotePadCard').classList.add('hidden');
+              document.getElementById('remoteAlreadySignedCard').classList.remove('hidden');
+              document.getElementById('remoteAlreadySignedAt').textContent = err.signedAt ? `제출 시각: ${err.signedAt}` : '';
+              showToast('이미 서명이 완료되어 중복 제출이 차단되었습니다.', 'info');
+            } else {
+              showToast(`제출 실패: ${err.message}`, 'error');
+              btnSub.disabled = false;
+              btnSub.textContent = '✓ 확인 및 서명 제출';
+            }
           }
         });
       }
@@ -4133,9 +4217,7 @@
         sheetTabInput.value = state.sheetTabName || cfg.attendanceSheetName || '출결';
         cfgNotifyEnabled.checked = cfg.notifyEnabled !== false;
         cfgNotifyEmail.value = cfg.notifyEmail || '';
-        cfgNotifyEmail.placeholder = cfg.ownerEmail
-          ? `비워두면 내 계정(${cfg.ownerEmail})으로 자동 발송`
-          : '비워두면 내 구글 계정으로 자동 발송';
+        cfgNotifyEmail.placeholder = '이메일 직접 입력 (공란이면 메일 미발송)';
         cfgPasswordInput.value = cfg.password || '';
         cfgPublicUrlInput.value = cfg.publicAppUrl || '';
       }
@@ -4212,11 +4294,17 @@
       });
 
       document.getElementById('btnSendTestEmail')?.addEventListener('click', async (ev) => {
+        const emailVal = cfgNotifyEmail.value.trim();
+        if (!emailVal) {
+          showToast('테스트 메일을 받을 이메일 주소를 먼저 입력해 주세요.', 'error');
+          cfgNotifyEmail.focus();
+          return;
+        }
         const btn = ev.currentTarget;
         btn.disabled = true;
         btn.textContent = '⏳ 발송 중...';
         try {
-          const res = await callGasApi('sendTestEmail', { email: cfgNotifyEmail.value.trim() });
+          const res = await callGasApi('sendTestEmail', { email: emailVal });
           showToast(`✉️ 테스트 메일이 ${res.sentTo} 로 발송되었습니다!`, 'success');
         } catch (err) {
           showToast(`테스트 메일 실패: ${err.message}`, 'error');
