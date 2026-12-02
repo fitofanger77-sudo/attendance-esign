@@ -702,6 +702,29 @@
       color: var(--text-muted);
       line-height: 1.45;
     }
+    
+    .orphan-recovery-bar {
+      flex-shrink: 0;
+      background: #fffbeb;
+      border: 1.5px solid #fcd34d;
+      color: #78350f;
+      border-radius: 13px;
+      padding: 9px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .orphan-recovery-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
     .config-inline {
       display: flex;
       align-items: center;
@@ -1106,6 +1129,7 @@
           <select id="pdfSelect" class="drive-select" title="출결현황 PDF 선택" disabled>
             <option value="">PDF 선택...</option>
           </select>
+          <button type="button" id="btnRenamePdf" class="btn btn-dark btn-icon-sm hidden" title="선택한 PDF 파일 이름 변경 (서명 기록 안전 유지)">✏️</button>
           <button type="button" id="btnRefreshDrive" class="btn btn-dark btn-icon-sm" title="새로고침">🔄</button>
         </div>
 
@@ -1194,6 +1218,11 @@
               <span id="stSignBadge" class="status-chip pending">서명 대기 중</span>
               <span id="cloudSyncBadge" class="sync-chip">☁️ 동기화됨</span>
             </div>
+          </div>
+
+          <div id="orphanRecoveryBar" class="orphan-recovery-bar hidden">
+            <span>💡 이름이 변경된 이전 PDF의 서명 기록이 폴더에 남아 있습니다. 현재 PDF로 복구하시겠습니까?</span>
+            <div id="orphanRecoveryActions" class="orphan-recovery-actions"></div>
           </div>
 
           <div class="workspace-split">
@@ -1515,6 +1544,30 @@
     </div>
   </div>
 
+
+  <!-- PDF 파일 이름 변경 모달 -->
+  <div id="renamePdfModal" class="modal-backdrop hidden">
+    <div class="modal-box modal-sm">
+      <div class="modal-head">
+        <div class="modal-title">✏️ PDF 파일 이름 변경</div>
+        <button type="button" id="btnCloseRenameModal" class="modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:12.5px; color:#475569; line-height:1.55;">
+          구글 드라이브의 PDF 파일 이름을 보기 쉽게 바꿉니다. 서명 기록은 파일 고유 ID로 연결되므로 이름을 바꿔도 유지됩니다.
+        </p>
+        <div class="form-field">
+          <label for="renamePdfInput" class="form-label">새 파일 이름 (.pdf 자동 포함)</label>
+          <input type="text" id="renamePdfInput" class="form-input" placeholder="예: 11월 출결현황.pdf" />
+        </div>
+      </div>
+      <div class="modal-foot" style="justify-content:flex-end;">
+        <button type="button" id="btnCancelRenamePdf" class="btn btn-subtle">취소</button>
+        <button type="button" id="btnConfirmRenamePdf" class="btn btn-primary">✓ 이름 변경</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 커스텀 확인 모달 -->
   <div id="confirmModal" class="modal-backdrop hidden">
     <div class="modal-box modal-sm">
@@ -1680,8 +1733,10 @@
         '    if (action === "loadPdfAndSignatures") return handleLoadPdfAndSignatures(req.folderId, req.fileId);',
         '    if (action === "listSpreadsheets") return handleListSpreadsheets(req.query);',
         '    if (action === "loadAttendanceDetails") return handleLoadAttendanceDetails(req.startDate, req.endDate, req.sheetId, req.sheetName);',
-        '    if (action === "saveSignature") return handleSaveSignature(req.folderId, req.pdfFileName, req.studentKey, req.signature);',
-        '    if (action === "deleteSignature") return handleDeleteSignature(req.folderId, req.pdfFileName, req.studentKey);',
+        '    if (action === "renamePdf") return handleRenamePdf(req.folderId, req.fileId, req.newName);',
+        '    if (action === "recoverOrphanedSignatures") return handleRecoverOrphanedSignatures(req.folderId, req.fileId, req.sourceKey);',
+        '    if (action === "saveSignature") return handleSaveSignature(req.folderId, req.fileId, req.pdfFileName, req.studentKey, req.signature);',
+        '    if (action === "deleteSignature") return handleDeleteSignature(req.folderId, req.fileId, req.pdfFileName, req.studentKey);',
         '    if (action === "uploadSignedPdf") return handleUploadSignedPdf(req.folderId, req.fileName, req.pdfBase64);',
         '    if (action === "createRemoteLink") return handleCreateRemoteLink(req);',
         '',
@@ -1973,6 +2028,44 @@
         '  return jsonRes({ ok: true, rootName: root.getName(), rootUrl: root.getUrl(), folders: folders });',
         '}',
         '',
+        'function getSigBucket(allSigs, fileId, fileName) {',
+        '  const byName = (fileName && allSigs[fileName] && typeof allSigs[fileName] === "object") ? allSigs[fileName] : {};',
+        '  const byId = (fileId && allSigs[fileId] && typeof allSigs[fileId] === "object") ? allSigs[fileId] : {};',
+        '  return Object.assign({}, byName, byId);',
+        '}',
+        '',
+        'function migrateSigKeyToFileId(allSigs, fileId, fileName) {',
+        '  if (!fileId) return false;',
+        '  let changed = false;',
+        '  if (fileName && fileName !== fileId && allSigs[fileName] && typeof allSigs[fileName] === "object") {',
+        '    const merged = Object.assign({}, allSigs[fileName], allSigs[fileId] || {});',
+        '    allSigs[fileId] = merged;',
+        '    delete allSigs[fileName];',
+        '    changed = true;',
+        '  }',
+        '  return changed;',
+        '}',
+        '',
+        'function findOrphanedSignatureKeys(folder, allSigs) {',
+        '  const known = {};',
+        '  const it = folder.getFilesByType(MimeType.PDF);',
+        '  while (it.hasNext()) {',
+        '    const f = it.next();',
+        '    known[f.getId()] = true;',
+        '    known[f.getName()] = true;',
+        '  }',
+        '  const orphans = [];',
+        '  Object.keys(allSigs || {}).forEach(function (k) {',
+        '    if (known[k]) return;',
+        '    const bucket = allSigs[k];',
+        '    if (bucket && typeof bucket === "object") {',
+        '      const cnt = Object.keys(bucket).length;',
+        '      if (cnt > 0) orphans.push({ key: k, count: cnt });',
+        '    }',
+        '  });',
+        '  return orphans;',
+        '}',
+        '',
         'function handleListPdfs(folderId) {',
         '  const folder = DriveApp.getFolderById(folderId);',
         '  const sigMap = readJsonFile(folder, SIG_FILE_NAME);',
@@ -1980,9 +2073,10 @@
         '  const pdfs = [];',
         '  while (it.hasNext()) {',
         '    const f = it.next();',
+        '    const id = f.getId();',
         '    const name = f.getName();',
-        '    const signedCount = sigMap[name] ? Object.keys(sigMap[name]).length : 0;',
-        '    pdfs.push({ id: f.getId(), name: name, signedCount: signedCount });',
+        '    const merged = getSigBucket(sigMap, id, name);',
+        '    pdfs.push({ id: id, name: name, signedCount: Object.keys(merged).length });',
         '  }',
         '  pdfs.sort(function (a, b) { return a.name.localeCompare(b.name, "ko", { numeric: true }); });',
         '  return jsonRes({ ok: true, pdfs: pdfs });',
@@ -1994,19 +2088,101 @@
         '  const fileName = file.getName();',
         '  const pdfBase64 = Utilities.base64Encode(file.getBlob().getBytes());',
         '  const allSigs = readJsonFile(folder, SIG_FILE_NAME);',
-        '  return jsonRes({ ok: true, fileName: fileName, pdfBase64: pdfBase64, signatures: allSigs[fileName] || {} });',
+        '  if (migrateSigKeyToFileId(allSigs, fileId, fileName)) {',
+        '    writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
+        '  }',
+        '  const sigs = getSigBucket(allSigs, fileId, fileName);',
+        '  const orphanedRecords = findOrphanedSignatureKeys(folder, allSigs);',
+        '  return jsonRes({',
+        '    ok: true, fileId: fileId, fileName: fileName, pdfBase64: pdfBase64,',
+        '    signatures: sigs, orphanedRecords: orphanedRecords',
+        '  });',
         '}',
         '',
-        'function handleSaveSignature(folderId, pdfFileName, studentKey, signature) {',
+        'function handleRenamePdf(folderId, fileId, newName) {',
+        '  const lock = LockService.getScriptLock();',
+        '  if (!lock.tryLock(15000)) return jsonRes({ ok: false, error: "다른 기기에서 작업 중입니다." });',
+        '  try {',
+        '    let clean = String(newName || "").trim();',
+        '    if (!clean) return jsonRes({ ok: false, error: "새 파일 이름을 입력해 주세요." });',
+        '    if (!/\\.pdf$/i.test(clean)) clean += ".pdf";',
+        '    const folder = DriveApp.getFolderById(folderId);',
+        '    const file = DriveApp.getFileById(fileId);',
+        '    const oldName = file.getName();',
+        '    const allSigs = readJsonFile(folder, SIG_FILE_NAME);',
+        '    if (migrateSigKeyToFileId(allSigs, fileId, oldName)) {',
+        '      writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
+        '    }',
+        '    file.setName(clean);',
+        '    const root = ensureRootFolder();',
+        '    const tokens = readJsonFile(root, TOKEN_FILE_NAME);',
+        '    let tChanged = false;',
+        '    Object.keys(tokens).forEach(function (k) {',
+        '      const t = tokens[k];',
+        '      if (t && t.folderId === folderId && (t.fileId === fileId || t.pdfFileName === oldName)) {',
+        '        t.fileId = fileId;',
+        '        t.pdfFileName = clean;',
+        '        tChanged = true;',
+        '      }',
+        '    });',
+        '    if (tChanged) writeJsonFile(root, TOKEN_FILE_NAME, tokens);',
+        '    return jsonRes({ ok: true, fileId: fileId, fileName: clean });',
+        '  } finally { lock.releaseLock(); }',
+        '}',
+        '',
+        'function handleRecoverOrphanedSignatures(folderId, fileId, sourceKey) {',
+        '  const lock = LockService.getScriptLock();',
+        '  if (!lock.tryLock(15000)) return jsonRes({ ok: false, error: "잠시 후 다시 시도해 주세요." });',
+        '  try {',
+        '    const folder = DriveApp.getFolderById(folderId);',
+        '    const file = DriveApp.getFileById(fileId);',
+        '    const fileName = file.getName();',
+        '    const allSigs = readJsonFile(folder, SIG_FILE_NAME);',
+        '    const oldBucket = allSigs[sourceKey];',
+        '    if (!oldBucket || typeof oldBucket !== "object") {',
+        '      return jsonRes({ ok: false, error: "복구할 서명 기록을 찾지 못했습니다." });',
+        '    }',
+        '    migrateSigKeyToFileId(allSigs, fileId, fileName);',
+        '    const merged = Object.assign({}, oldBucket, allSigs[fileId] || {});',
+        '    allSigs[fileId] = merged;',
+        '    if (sourceKey !== fileId) delete allSigs[sourceKey];',
+        '    writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
+        '',
+        '    // 이전 파일명으로 발급된 원격 토큰도 새 fileId로 연결 보정',
+        '    const root = ensureRootFolder();',
+        '    const tokens = readJsonFile(root, TOKEN_FILE_NAME);',
+        '    let tChanged = false;',
+        '    Object.keys(tokens).forEach(function (k) {',
+        '      const t = tokens[k];',
+        '      if (t && t.folderId === folderId && (t.pdfFileName === sourceKey || t.fileId === sourceKey)) {',
+        '        t.fileId = fileId;',
+        '        t.pdfFileName = fileName;',
+        '        tChanged = true;',
+        '      }',
+        '    });',
+        '    if (tChanged) writeJsonFile(root, TOKEN_FILE_NAME, tokens);',
+        '',
+        '    return jsonRes({',
+        '      ok: true,',
+        '      signatures: merged,',
+        '      recoveredCount: Object.keys(oldBucket).length,',
+        '      orphanedRecords: findOrphanedSignatureKeys(folder, allSigs)',
+        '    });',
+        '  } finally { lock.releaseLock(); }',
+        '}',
+        '',
+        'function handleSaveSignature(folderId, fileId, pdfFileName, studentKey, signature) {',
         '  const lock = LockService.getScriptLock();',
         '  if (!lock.tryLock(15000)) return jsonRes({ ok: false, error: "다른 기기에서 저장 중입니다." });',
         '  try {',
         '    const kstNow = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");',
         '    const folder = DriveApp.getFolderById(folderId);',
         '    const allSigs = readJsonFile(folder, SIG_FILE_NAME);',
-        '    if (!allSigs[pdfFileName]) allSigs[pdfFileName] = {};',
+        '    const targetKey = fileId || pdfFileName;',
+        '    if (fileId) migrateSigKeyToFileId(allSigs, fileId, pdfFileName);',
+        '    if (!allSigs[targetKey]) allSigs[targetKey] = {};',
         '    const sigToSave = Object.assign({}, signature || {}, { updatedAt: kstNow });',
-        '    allSigs[pdfFileName][studentKey] = sigToSave;',
+        '    allSigs[targetKey][studentKey] = sigToSave;',
         '    writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
         '',
         '    // 교실에서 서명 저장 시 기존에 발급한 해당 학생의 원격 링크 즉시 자동 만료',
@@ -2015,7 +2191,8 @@
         '    let expiredCount = 0;',
         '    Object.keys(tokens).forEach(function (k) {',
         '      const t = tokens[k];',
-        '      if (t && t.folderId === folderId && t.pdfFileName === pdfFileName && t.studentKey === studentKey && !t.expiredByClassroom) {',
+        '      const samePdf = (fileId && t && t.fileId === fileId) || (t && t.pdfFileName === pdfFileName);',
+        '      if (t && t.folderId === folderId && samePdf && t.studentKey === studentKey && !t.expiredByClassroom) {',
         '        t.expiredByClassroom = true;',
         '        t.signedAt = kstNow;',
         '        t.expiresAt = Date.now() - 1000;',
@@ -2027,16 +2204,22 @@
         '  } finally { lock.releaseLock(); }',
         '}',
         '',
-        'function handleDeleteSignature(folderId, pdfFileName, studentKey) {',
+        'function handleDeleteSignature(folderId, fileId, pdfFileName, studentKey) {',
         '  const lock = LockService.getScriptLock();',
         '  if (!lock.tryLock(15000)) return jsonRes({ ok: false, error: "잠시 후 다시 시도해 주세요." });',
         '  try {',
         '    const folder = DriveApp.getFolderById(folderId);',
         '    const allSigs = readJsonFile(folder, SIG_FILE_NAME);',
-        '    if (allSigs[pdfFileName] && allSigs[pdfFileName][studentKey]) {',
-        '      delete allSigs[pdfFileName][studentKey];',
-        '      writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
+        '    let changed = false;',
+        '    if (fileId && allSigs[fileId] && allSigs[fileId][studentKey]) {',
+        '      delete allSigs[fileId][studentKey];',
+        '      changed = true;',
         '    }',
+        '    if (pdfFileName && allSigs[pdfFileName] && allSigs[pdfFileName][studentKey]) {',
+        '      delete allSigs[pdfFileName][studentKey];',
+        '      changed = true;',
+        '    }',
+        '    if (changed) writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
         '    return jsonRes({ ok: true });',
         '  } finally { lock.releaseLock(); }',
         '}',
@@ -2063,13 +2246,14 @@
         '      const t = tokens[k];',
         '      if (!t) { delete tokens[k]; return; }',
         '      const expiredOverDay = t.expiresAt && (t.expiresAt + 24 * 60 * 60 * 1000 < now);',
-        '      const sameStudent = t.folderId === req.folderId && t.pdfFileName === req.pdfFileName && t.studentKey === req.studentKey;',
+        '      const samePdf = (req.fileId && t.fileId === req.fileId) || (t.pdfFileName === req.pdfFileName);',
+        '      const sameStudent = t.folderId === req.folderId && samePdf && t.studentKey === req.studentKey;',
         '      if (expiredOverDay || sameStudent) delete tokens[k];',
         '    });',
         '    const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "").substring(0, 32);',
         '    const expiresAt = now + TOKEN_EXPIRE_DAYS * 24 * 60 * 60 * 1000;',
         '    tokens[token] = {',
-        '      folderId: req.folderId, pdfFileName: req.pdfFileName, studentKey: req.studentKey,',
+        '      folderId: req.folderId, fileId: req.fileId || "", pdfFileName: req.pdfFileName, studentKey: req.studentKey,',
         '      banNo: req.banNo, name: req.name, docSummary: req.docSummary || "학급별 출결현황 확인",',
         '      domains: req.domains || [], detailLogs: req.detailLogs || [], total: req.total || "-",',
         '      createdAt: new Date().toISOString(), expiresAt: expiresAt, signedAt: null',
@@ -2105,7 +2289,8 @@
         '    return jsonRes({ ok: false, error: "성명이 일치하지 않습니다. 정확히 다시 입력해 주세요." });',
         '  }',
         '  const allSigs = readJsonFile(DriveApp.getFolderById(rec.folderId), SIG_FILE_NAME);',
-        '  const savedSig = allSigs[rec.pdfFileName] && allSigs[rec.pdfFileName][rec.studentKey];',
+        '  const bucket = getSigBucket(allSigs, rec.fileId, rec.pdfFileName);',
+        '  const savedSig = bucket[rec.studentKey];',
         '  const kstSignedAt = formatKstDateTime(rec.signedAt || (savedSig && savedSig.updatedAt ? savedSig.updatedAt : ""));',
         '  return jsonRes({',
         '    ok: true, banNo: rec.banNo, name: rec.name, docSummary: rec.docSummary,',
@@ -2132,10 +2317,13 @@
         '    }',
         '    const folder = DriveApp.getFolderById(rec.folderId);',
         '    const allSigs = readJsonFile(folder, SIG_FILE_NAME);',
-        '    if (!allSigs[rec.pdfFileName]) allSigs[rec.pdfFileName] = {};',
+        '    const targetKey = rec.fileId || rec.pdfFileName;',
+        '    if (rec.fileId) migrateSigKeyToFileId(allSigs, rec.fileId, rec.pdfFileName);',
+        '    if (!allSigs[targetKey]) allSigs[targetKey] = {};',
         '',
         '    // 서버 덮어쓰기 차단: 이미 등록된 서명이 있으면 덮어쓰지 않고 즉시 차단',
-        '    const existingSig = allSigs[rec.pdfFileName][rec.studentKey];',
+        '    const bucket = getSigBucket(allSigs, rec.fileId, rec.pdfFileName);',
+        '    const existingSig = bucket[rec.studentKey];',
         '    if (existingSig) {',
         '      const existingTime = formatKstDateTime(existingSig.updatedAt || rec.signedAt);',
         '      return jsonRes({',
@@ -2147,7 +2335,7 @@
         '    }',
         '',
         '    const kstNow = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");',
-        '    allSigs[rec.pdfFileName][rec.studentKey] = {',
+        '    allSigs[targetKey][rec.studentKey] = {',
         '      banNo: rec.banNo, name: rec.name, strokes: signature.strokes || [],',
         '      aspect: signature.aspect || 2.2, updatedAt: kstNow',
         '    };',
@@ -2225,6 +2413,7 @@
           onlyTargets: true,
           currentIndex: 0,
           signatures: {},
+          orphanedRecords: [],
           filterMode: 'all',
           searchQuery: '',
           pdfOpts: { ...DEFAULT_PDF_OPTS },
@@ -2253,6 +2442,7 @@
         cloudSelectors: document.getElementById('cloudSelectors'),
         folderSelect: document.getElementById('folderSelect'),
         pdfSelect: document.getElementById('pdfSelect'),
+        btnRenamePdf: document.getElementById('btnRenamePdf'),
         btnRefreshDrive: document.getElementById('btnRefreshDrive'),
         offlineControls: document.getElementById('offlineControls'),
         offlinePdfSwapInput: document.getElementById('offlinePdfSwapInput'),
@@ -2282,6 +2472,8 @@
         btnToggleHideReason: document.getElementById('btnToggleHideReason'),
         attChipsWrap: document.getElementById('attChipsWrap'),
         attDetailList: document.getElementById('attDetailList'),
+        orphanRecoveryBar: document.getElementById('orphanRecoveryBar'),
+        orphanRecoveryActions: document.getElementById('orphanRecoveryActions'),
 
         btnResetCurrentSig: document.getElementById('btnResetCurrentSig'),
         canvasWrapper: document.getElementById('canvasWrapper'),
@@ -3307,6 +3499,7 @@
           try {
             await callGasApi('saveSignature', {
               folderId: state.selectedFolderId,
+              fileId: state.selectedFileId,
               pdfFileName: state.pdfFileName,
               studentKey: key,
               signature: sigPayload
@@ -3342,6 +3535,7 @@
               try {
                 await callGasApi('deleteSignature', {
                   folderId: state.selectedFolderId,
+                  fileId: state.selectedFileId,
                   pdfFileName: state.pdfFileName,
                   studentKey: key
                 });
@@ -3389,6 +3583,8 @@
         state.students = [];
         state.signatures = {};
         els.btnOpenPreview.disabled = true;
+        els.btnRenamePdf.classList.add('hidden');
+        els.orphanRecoveryBar.classList.add('hidden');
         els.topProgressBadge.classList.add('hidden');
 
         if (!folderId) {
@@ -3478,6 +3674,7 @@
           state.docMeta = parsed.meta;
           state.students = parsed.students;
           state.signatures = data.signatures || {};
+          state.orphanedRecords = Array.isArray(data.orphanedRecords) ? data.orphanedRecords : [];
           state.sheetConnected = false;
           state.sheetTitle = '';
 
@@ -3487,6 +3684,8 @@
           state.currentIndex = firstTargetIdx >= 0 ? firstTargetIdx : 0;
 
           els.btnOpenPreview.disabled = false;
+          els.btnRenamePdf.classList.remove('hidden');
+          renderOrphanRecoveryBar();
           els.emptyStage.classList.add('hidden');
           els.studentView.classList.remove('hidden');
           setSyncBadge('ok', '☁️ 동기화됨');
@@ -3526,6 +3725,8 @@
           els.cloudSelectors.classList.add('hidden');
           els.offlineControls.classList.remove('hidden');
           els.btnOpenUnifiedSettings.classList.add('hidden');
+          els.btnRenamePdf.classList.add('hidden');
+          els.orphanRecoveryBar.classList.add('hidden');
           els.btnOpenPreview.disabled = false;
           els.emptyStage.classList.add('hidden');
           els.studentView.classList.remove('hidden');
@@ -3632,6 +3833,7 @@
 
           const data = await callGasApi('createRemoteLink', {
             folderId: state.selectedFolderId,
+            fileId: state.selectedFileId,
             pdfFileName: state.pdfFileName,
             studentKey: getStudentKey(student),
             banNo: student.banNo,
@@ -4146,6 +4348,107 @@
       }
 
 
+
+
+      // 이전 파일명 서명 기록 1클릭 복구 배너
+      function renderOrphanRecoveryBar() {
+        const list = state.orphanedRecords || [];
+        if (state.mode !== 'cloud' || list.length === 0) {
+          els.orphanRecoveryBar.classList.add('hidden');
+          els.orphanRecoveryActions.innerHTML = '';
+          return;
+        }
+        els.orphanRecoveryBar.classList.remove('hidden');
+        els.orphanRecoveryActions.innerHTML = '';
+        list.forEach(item => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-primary';
+          btn.style.minHeight = '30px';
+          btn.style.padding = '4px 11px';
+          btn.style.fontSize = '12px';
+          btn.textContent = `📥 "${item.key}" (${item.count}명) 복구하기`;
+          btn.addEventListener('click', () => {
+            openConfirm(
+              '이전 서명 기록 복구',
+              `이전 파일명 "${item.key}"에 저장되어 있던 서명 ${item.count}건을 현재 열려 있는 "${state.pdfFileName}"로 복구해 연결하시겠습니까?`,
+              async () => {
+                setSyncBadge('syncing', '⏳ 서명 기록 복구 중...');
+                try {
+                  const res = await callGasApi('recoverOrphanedSignatures', {
+                    folderId: state.selectedFolderId,
+                    fileId: state.selectedFileId,
+                    sourceKey: item.key
+                  });
+                  state.signatures = res.signatures || {};
+                  state.orphanedRecords = Array.isArray(res.orphanedRecords) ? res.orphanedRecords : [];
+                  renderOrphanRecoveryBar();
+                  setSyncBadge('ok', '☁️ 동기화됨');
+                  selectStudent(state.currentIndex);
+                  showToast(`✅ 이전 서명 기록 ${res.recoveredCount || item.count}건이 성공적으로 복구되었습니다!`, 'success');
+                } catch (err) {
+                  setSyncBadge('error', '⚠️ 복구 실패');
+                  showToast(`복구 실패: ${err.message}`, 'error');
+                }
+              }
+            );
+          });
+          els.orphanRecoveryActions.appendChild(btn);
+        });
+      }
+
+      // 앱 내 안전한 PDF 파일명 변경 모달
+      const renamePdfModal = document.getElementById('renamePdfModal');
+      const renamePdfInput = document.getElementById('renamePdfInput');
+      const closeRenameModal = () => renamePdfModal.classList.add('hidden');
+
+      els.btnRenamePdf.addEventListener('click', () => {
+        if (state.mode !== 'cloud' || !state.selectedFileId) return;
+        renamePdfInput.value = state.pdfFileName || '';
+        renamePdfModal.classList.remove('hidden');
+        setTimeout(() => {
+          renamePdfInput.focus();
+          const dotIdx = renamePdfInput.value.lastIndexOf('.');
+          renamePdfInput.setSelectionRange(0, dotIdx > 0 ? dotIdx : renamePdfInput.value.length);
+        }, 40);
+      });
+      document.getElementById('btnCloseRenameModal')?.addEventListener('click', closeRenameModal);
+      document.getElementById('btnCancelRenamePdf')?.addEventListener('click', closeRenameModal);
+
+      async function executeRenamePdf() {
+        const newName = renamePdfInput.value.trim();
+        if (!newName) {
+          showToast('새 파일 이름을 입력해 주세요.', 'error');
+          return;
+        }
+        const btn = document.getElementById('btnConfirmRenamePdf');
+        btn.disabled = true;
+        btn.textContent = '⏳ 변경 중...';
+        try {
+          const res = await callGasApi('renamePdf', {
+            folderId: state.selectedFolderId,
+            fileId: state.selectedFileId,
+            newName
+          });
+          state.pdfFileName = res.fileName;
+          const opt = Array.from(els.pdfSelect.options).find(o => o.value === state.selectedFileId);
+          if (opt) {
+            const cnt = Object.keys(state.signatures || {}).length;
+            opt.textContent = cnt > 0 ? `📄 ${res.fileName} (서명 ${cnt})` : `📄 ${res.fileName}`;
+          }
+          closeRenameModal();
+          showToast(`✏️ 파일 이름이 "${res.fileName}"으로 안전하게 변경되었습니다.`, 'success');
+        } catch (err) {
+          showToast(`이름 변경 실패: ${err.message}`, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '✓ 이름 변경';
+        }
+      }
+      document.getElementById('btnConfirmRenamePdf')?.addEventListener('click', executeRenamePdf);
+      renamePdfInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); executeRenamePdf(); }
+      });
 
       // 교실 화면 사유 숨김 토글
       els.btnToggleHideReason.addEventListener('click', () => {
