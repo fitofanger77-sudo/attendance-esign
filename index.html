@@ -3807,6 +3807,32 @@
       /* =======================================================================
          서명 저장 / 삭제
          ======================================================================= */
+let attBgSyncQueue = Promise.resolve();
+      let attPendingBgSyncCount = 0;
+
+      function enqueueAttendanceSignatureSave(payload) {
+        attPendingBgSyncCount++;
+        setSyncBadge('syncing', `⏳ 드라이브 저장 중 (${attPendingBgSyncCount})...`);
+
+        attBgSyncQueue = attBgSyncQueue
+          .then(() => callGasApi('saveSignature', payload))
+          .then(() => {
+            attPendingBgSyncCount = Math.max(0, attPendingBgSyncCount - 1);
+            if (attPendingBgSyncCount === 0) {
+              setSyncBadge('ok', '☁️ 동기화됨');
+            } else {
+              setSyncBadge('syncing', `⏳ 드라이브 저장 중 (${attPendingBgSyncCount})...`);
+            }
+          })
+          .catch((err) => {
+            attPendingBgSyncCount = Math.max(0, attPendingBgSyncCount - 1);
+            setSyncBadge('error', '⚠️ 동기화 실패');
+            showToast(`드라이브 저장 실패: ${err.message}`, 'error');
+          });
+
+        return attBgSyncQueue;
+      }
+
       async function saveCurrentSignature(moveNext) {
         const st = state.students[state.currentIndex];
         if (!st) return;
@@ -3831,29 +3857,9 @@
           return;
         }
 
+        // 1) 메모리 상태 즉시 반영 및 화면 즉시 전환 (구글 드라이브 응답 대기 없음)
         state.signatures[key] = sigPayload;
         updateRosterProgressUI();
-
-        if (state.mode === 'cloud') {
-          setSyncBadge('syncing', '⏳ 드라이브 저장 중...');
-          try {
-            await callGasApi('saveSignature', {
-              folderId: state.selectedFolderId,
-              fileId: state.selectedFileId,
-              pdfFileName: state.pdfFileName,
-              studentKey: key,
-              signature: sigPayload
-            });
-            setSyncBadge('ok', '☁️ 동기화됨');
-            showToast(`${st.banNo}번 ${st.name} 서명이 저장되었습니다.`, 'success');
-          } catch (err) {
-            setSyncBadge('error', '⚠️ 동기화 실패');
-            showToast(`드라이브 저장 실패: ${err.message}`, 'error');
-            return;
-          }
-        } else {
-          showToast(`${st.banNo}번 ${st.name} 서명이 저장되었습니다.`, 'success');
-        }
 
         const visible = getVisibleIndices();
         const pos = visible.indexOf(state.currentIndex);
@@ -3862,8 +3868,22 @@
         } else {
           selectStudent(state.currentIndex);
         }
-      }
 
+        // 2) 클라우드 모드일 때 백그라운드 큐로 순차 저장
+        if (state.mode === 'cloud') {
+          enqueueAttendanceSignatureSave({
+            folderId: state.selectedFolderId,
+            fileId: state.selectedFileId,
+            pdfFileName: state.pdfFileName,
+            studentKey: key,
+            signature: sigPayload
+          });
+          showToast(`${st.banNo}번 ${st.name} 서명 반영 (드라이브 동기화 중)`, 'success');
+        } else {
+          showToast(`${st.banNo}번 ${st.name} 서명이 저장되었습니다.`, 'success');
+        }
+      }
+      
       function confirmDeleteStudentSignature(student) {
         openConfirm(
           '학생 서명 삭제',
