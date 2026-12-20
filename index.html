@@ -412,6 +412,8 @@
     }
     .roster-mini-btn:hover { background: #eff6ff; border-color: #93c5fd; }
     .roster-mini-btn.del { border-color: #fecaca; color: var(--danger); }
+    .roster-mini-btn.sent { background: #ecfdf5; border-color: #6ee7b7; }
+    .mini-badge.sent { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
 
     /* 중앙 스테이지 */
     .stage-container {
@@ -1480,7 +1482,9 @@
       </div>
       <div class="modal-foot" style="justify-content:flex-end;">
         <button type="button" id="btnCopyRemoteUrlOnly" class="btn btn-light">🔗 링크만 복사</button>
-        <button type="button" id="btnCopyRemoteMsg" class="btn btn-primary">💬 안내문구+링크 복사</button>
+        <button type="button" id="btnCopyRemoteMsg" class="btn btn-light">📋 안내문구+링크 복사</button>
+        <button type="button" id="btnShareRemoteMsg" class="btn btn-primary">💬 카톡으로 보내기</button>
+        <button type="button" id="btnNextRemoteStudent" class="btn btn-light hidden">다음 학생 ▶</button>
       </div>
     </div>
   </div>
@@ -1783,6 +1787,7 @@
       const SHEET_CACHE_KEY = 'att_esign_sheet_v1';
       const PDF_OPTS_CACHE_KEY = 'att_esign_pdf_opts_v1';
       const UI_PREFS_CACHE_KEY = 'att_esign_ui_prefs_v1';
+      const SENT_CACHE_KEY = 'att_esign_sent_v1'; // { [fileId]: { [studentKey]: true } }
       
       const GAS_CODE_SOURCE = [
         '/**',
@@ -3721,10 +3726,10 @@
               <span class="roster-name">${escapeHtml(st.name)}</span>
             </div>
             <div class="roster-item-right">
-              <span class="mini-badge ${isSigned ? 'signed' : st.hasAttendance ? 'pending' : 'none'}">
-                ${isSigned ? '✓ 완료' : st.hasAttendance ? '서명필요' : '-'}
+              <span class="mini-badge ${isSigned ? 'signed' : isSent(st) ? 'sent' : st.hasAttendance ? 'pending' : 'none'}">
+                ${isSigned ? '✓ 완료' : isSent(st) ? '📨 보냄' : st.hasAttendance ? '서명필요' : '-'}
               </span>
-              ${state.mode === 'cloud' ? `<button type="button" class="roster-mini-btn link" title="${escapeHtml(st.name)} 개별 서명 링크 복사">🔗</button>` : ''}
+              ${state.mode === 'cloud' ? `<button type="button" class="roster-mini-btn link${isSent(st) ? ' sent' : ''}" title="${escapeHtml(st.name)} 개별 서명 링크 보내기">${isSent(st) ? '✓' : '💬'}</button>` : ''}
               ${isSigned ? '<button type="button" class="roster-mini-btn del" title="서명 삭제">🗑️</button>' : ''}
             </div>
           `;
@@ -4184,6 +4189,39 @@ let attBgSyncQueue = Promise.resolve();
       const remoteLinkModalTitle = document.getElementById('remoteLinkModalTitle');
       let lastGeneratedRemoteInfo = null;
 
+      // 보낸 학생 표시는 PDF(파일)별로 이 기기에만 저장
+      function loadSentMap() {
+        try { return JSON.parse(localStorage.getItem(SENT_CACHE_KEY) || '{}') || {}; } catch (_) { return {}; }
+      }
+      function isSent(st) {
+        const m = loadSentMap()[state.selectedFileId || state.pdfFileName || ''];
+        return Boolean(m && m[getStudentKey(st)]);
+      }
+      function markSent(st) {
+        const all = loadSentMap();
+        const f = state.selectedFileId || state.pdfFileName || '';
+        all[f] = all[f] || {};
+        all[f][getStudentKey(st)] = true;
+        try { localStorage.setItem(SENT_CACHE_KEY, JSON.stringify(all)); } catch (_) {}
+        renderRosterDrawer();
+      }
+      // 다음 대상: 출결 대상이고, 서명 안 했고, 아직 안 보낸 학생 (현재 학생 다음부터 한 바퀴)
+      function findNextUnsent(fromStudent) {
+        const list = state.students;
+        const start = Math.max(0, list.indexOf(fromStudent));
+        for (let i = 1; i <= list.length; i++) {
+          const st = list[(start + i) % list.length];
+          if (st !== fromStudent && st.hasAttendance && !state.signatures[getStudentKey(st)] && !isSent(st)) return st;
+        }
+        return null;
+      }
+      function updateNextRemoteButton() {
+        const btn = document.getElementById('btnNextRemoteStudent');
+        const next = lastGeneratedRemoteInfo && findNextUnsent(lastGeneratedRemoteInfo.student);
+        btn.classList.toggle('hidden', !next);
+        if (next) btn.textContent = `다음: ${next.banNo}번 ${next.name} ▶`;
+      }
+
       async function copyStudentRemoteLink(student) {
         if (!student) return;
         if (state.mode !== 'cloud') {
@@ -4231,6 +4269,7 @@ let attBgSyncQueue = Promise.resolve();
           remoteLinkModalTitle.textContent = `🔗 ${student.banNo}번 ${student.name} 개별 서명 링크`;
           remoteLinkInput.value = remoteUrl;
           document.getElementById('remoteMsgPreview').value = defaultMsg;
+          updateNextRemoteButton();
           remoteLinkModal.classList.remove('hidden');
         } catch (err) {
           showToast(`링크 생성 실패: ${err.message}`, 'error');
@@ -4254,8 +4293,35 @@ let attBgSyncQueue = Promise.resolve();
       document.getElementById('btnCopyRemoteMsg').addEventListener('click', async () => {
         const msg = document.getElementById('remoteMsgPreview').value;
         const ok = await copyTextReliable(msg);
-        showToast(ok ? '💬 안내 문구와 링크가 복사되었습니다.' : '복사에 실패했습니다.', ok ? 'success' : 'error');
-        if (ok) remoteLinkModal.classList.add('hidden');
+        showToast(ok ? '📋 안내 문구와 링크가 복사되었습니다. 카톡에 붙여넣어 보내세요.' : '복사에 실패했습니다.', ok ? 'success' : 'error');
+        if (ok && lastGeneratedRemoteInfo) { markSent(lastGeneratedRemoteInfo.student); updateNextRemoteButton(); }
+      });
+      // 폰: 공유창이 열리면 카카오톡 → 학생 선택. 공유 기능이 없는 PC는 복사로 대신함
+      document.getElementById('btnShareRemoteMsg').addEventListener('click', async () => {
+        const msg = document.getElementById('remoteMsgPreview').value;
+        const info = lastGeneratedRemoteInfo;
+        if (navigator.share) {
+          try {
+            await navigator.share({ text: msg });
+          } catch (err) {
+            if (err && err.name === 'AbortError') return; // 공유창을 그냥 닫음 → 보냄 표시 안 함
+            showToast(`공유 실패: ${err.message}`, 'error');
+            return;
+          }
+          showToast(`💬 ${info ? info.student.name : ''} 학생에게 보냈습니다.`, 'success');
+        } else {
+          const ok = await copyTextReliable(msg);
+          if (!ok) { showToast('복사에 실패했습니다.', 'error'); return; }
+          showToast('이 기기는 공유창이 없어 복사했어요. 카톡 대화방에 붙여넣어 보내세요.', 'success');
+        }
+        if (info) { markSent(info.student); updateNextRemoteButton(); }
+      });
+      document.getElementById('btnNextRemoteStudent').addEventListener('click', () => {
+        const next = lastGeneratedRemoteInfo && findNextUnsent(lastGeneratedRemoteInfo.student);
+        if (!next) return;
+        const idx = state.students.indexOf(next);
+        if (idx >= 0) selectStudent(idx);
+        copyStudentRemoteLink(next);
       });
 
       async function initRemoteStudentMode(token, customGasUrl) {
