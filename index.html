@@ -1037,6 +1037,152 @@
     .preview-page-wrap { flex-shrink: 0; background: #ffffff; border-radius: 6px; overflow: hidden; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.22); max-width: 100%; }
     .preview-page-wrap canvas { display: block; max-width: 100%; height: auto; }
 
+    /* 미리보기 도장 자동 날인 설정 바 */
+    .preview-stamp-bar {
+      background: #fef2f2;
+      border-bottom: 1px solid #fecaca;
+      padding: 9px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .preview-stamp-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .preview-stamp-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .stamp-thumb-wrap {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px dashed #fca5a5;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .stamp-thumb-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .stamp-status-text {
+      font-size: 12px;
+      font-weight: 700;
+      color: #991b1b;
+    }
+    .stamp-check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #7f1d1d;
+      cursor: pointer;
+      user-select: none;
+    }
+    .stamp-check-label input[type="checkbox"] {
+      accent-color: #dc2626;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    .preview-stamp-sliders {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr) auto auto;
+      gap: 10px;
+      align-items: center;
+      padding-top: 6px;
+      border-top: 1px dashed #fecaca;
+    }
+    .preview-stamp-sliders .slider-label { color: #991b1b; }
+    .preview-stamp-sliders input[type="range"] { accent-color: #dc2626; }
+    .stamp-page-select {
+      height: 32px;
+      border: 1px solid #fca5a5;
+      border-radius: 8px;
+      background: #ffffff;
+      color: #7f1d1d;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 0 8px;
+      cursor: pointer;
+    }
+
+    /* 인쇄 전용 컨테이너 */
+    #pdfPrintSheet { display: none; }
+
+    @media print {
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+      }
+      body > *:not(#pdfPrintSheet) {
+        display: none !important;
+      }
+      #pdfPrintSheet {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .pdf-print-page {
+        width: 100%;
+        height: 99.4vh;
+        max-height: 99.4vh;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        box-sizing: border-box;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        page-break-after: always;
+        break-after: page;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      .pdf-print-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      .pdf-print-page img {
+        display: block;
+        max-width: 100%;
+        max-height: 100%;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+      }
+    }
+
     /* 원격 학생 접속 화면 (?t=토큰) */
     .remote-screen {
       width: 100%;
@@ -1133,6 +1279,7 @@
       .drive-select { max-width: 135px; min-width: 82px; font-size: 12px; }
       .btn-label-hide-sm { display: none; }
       .preview-controls { grid-template-columns: repeat(2, 1fr); }
+      .preview-stamp-sliders { grid-template-columns: repeat(2, 1fr); }
       .preview-btn-group { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     }
   </style>
@@ -1420,8 +1567,8 @@
     <div class="modal-box modal-xl">
       <div class="modal-head">
         <div>
-          <div class="modal-title">📄 비고란 서명 PDF 미리보기 및 저장</div>
-          <div style="font-size:12px; color:#cbd5e1; margin-top:2px;">기본값으로 비고란 오른쪽부터 시작하도록 보정되어 있습니다.</div>
+          <div class="modal-title">📄 비고란 서명 PDF 미리보기 · 인쇄 및 저장</div>
+          <div style="font-size:12px; color:#cbd5e1; margin-top:2px;">서명 위치·우측 상단 도장을 확인한 뒤 바로 인쇄하거나 구글 드라이브에 저장하세요.</div>
         </div>
         <button type="button" id="btnClosePreview" class="modal-close">&times;</button>
       </div>
@@ -1449,10 +1596,77 @@
         </div>
       </div>
 
+      <!-- 우측 상단 도장 자동 날인 설정 바 -->
+      <div class="preview-stamp-bar">
+        <div class="preview-stamp-top">
+          <div class="preview-stamp-left">
+            <input type="file" id="stampFileInput" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" />
+            <div class="stamp-thumb-wrap" id="stampThumbWrap" title="지정된 도장 미리보기">
+              <img id="stampThumbImg" class="hidden" alt="도장" />
+              <span id="stampThumbPlaceholder" style="font-size:14px;">🔴</span>
+            </div>
+            <button type="button" id="btnPickStamp" class="btn btn-light" style="min-height:32px; font-size:12px; padding:4px 10px;">
+              🖼️ 도장 사진 지정
+            </button>
+            <button type="button" id="btnClearStamp" class="btn btn-subtle hidden" style="min-height:32px; font-size:12px; padding:4px 9px;">
+              삭제
+            </button>
+            <span id="stampStatusText" class="stamp-status-text">도장 사진 미지정 (우측 상단 여백에 자동 날인)</span>
+          </div>
+
+          <div class="preview-stamp-left">
+            <label class="stamp-check-label">
+              <input type="checkbox" id="chkStampEnabled" checked />
+              <span>도장 자동 찍기</span>
+            </label>
+            <label class="stamp-check-label" title="흰 종이에 찍은 도장 사진의 흰 배경을 자동으로 투명 처리합니다.">
+              <input type="checkbox" id="chkStampRemoveBg" checked />
+              <span>흰 배경 투명화</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="stampAdjustRow" class="preview-stamp-sliders hidden">
+          <div class="slider-item">
+            <div class="slider-label">
+              <span>도장 X 위치</span>
+              <span id="lblStampX" class="tabular-nums">0 pt</span>
+            </div>
+            <input type="range" id="sliderStampX" min="-150" max="150" step="1" value="0" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-label">
+              <span>도장 Y 위치</span>
+              <span id="lblStampY" class="tabular-nums">0 pt</span>
+            </div>
+            <input type="range" id="sliderStampY" min="-150" max="150" step="1" value="0" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-label">
+              <span>도장 크기</span>
+              <span id="lblStampSize" class="tabular-nums">30 pt</span>
+            </div>
+            <input type="range" id="sliderStampSize" min="16" max="64" step="1" value="30" />
+          </div>
+          <select id="selectStampPages" class="stamp-page-select" title="도장 적용 페이지">
+            <option value="first">1페이지만</option>
+            <option value="all">모든 페이지</option>
+          </select>
+          <button type="button" id="btnResetStampPos" class="btn btn-light" style="min-height:32px; font-size:12px; padding:4px 10px;">
+            위치 초기화
+          </button>
+        </div>
+      </div>
+
       <div id="previewCanvasArea" class="preview-canvas-area"></div>
 
       <div class="modal-foot">
-        <button type="button" id="btnLocalDownloadPdf" class="btn btn-light" style="font-size:12.5px;">💻 PC용 로컬 다운로드</button>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="btnLocalDownloadPdf" class="btn btn-light" style="font-size:12.5px;">💻 PC용 로컬 다운로드</button>
+          <button type="button" id="btnPrintPreviewPdf" class="btn btn-primary" style="font-size:13px;" title="인쇄 창에서 컬러 출력이 필요하면 프린터 컬러 옵션을 확인해 주세요.">
+            🖨️ 인쇄하기
+          </button>
+        </div>
         <div style="display:flex; align-items:center; gap:8px;">
           <button type="button" id="btnClosePreviewFoot" class="btn btn-subtle">닫기</button>
           <button type="button" id="btnUploadDrivePdf" class="btn btn-success btn-lg">☁️ 구글 드라이브에 저장</button>
@@ -1772,6 +1986,7 @@
   </section>
 
   <div id="toastStack" class="toast-stack"></div>
+  <div id="pdfPrintSheet" aria-hidden="true"></div>
 
   <script>
     (function () {
@@ -2568,6 +2783,55 @@
 
       const DEFAULT_PDF_OPTS = { offsetX: 4, offsetY: 0, scale: 95, boldness: 3.9 };
       const DEFAULT_UI_PREFS = { scoreRatio: 38, fontScale: 135, sigGuideMode: 'student' };
+      const STAMP_STORAGE_KEY = 'attendance_esign_teacher_stamp_v1';
+      const DEFAULT_STAMP_OPTS = {
+        enabled: true,
+        dataUrl: '',
+        fileName: '',
+        removeBg: true,
+        offsetX: 0,
+        offsetY: 0,
+        size: 30,
+        pageMode: 'first'
+      };
+
+      function sanitizeStampOpts(raw) {
+        if (!raw || typeof raw !== 'object') return { ...DEFAULT_STAMP_OPTS };
+        const ox = Number(raw.offsetX);
+        const oy = Number(raw.offsetY);
+        const sz = Number(raw.size);
+        const pm = ['first', 'all'].includes(raw.pageMode) ? raw.pageMode : 'first';
+        return {
+          enabled: raw.enabled !== false,
+          dataUrl: typeof raw.dataUrl === 'string' && raw.dataUrl.startsWith('data:image/') ? raw.dataUrl : '',
+          fileName: typeof raw.fileName === 'string' ? raw.fileName.slice(0, 80) : '',
+          removeBg: raw.removeBg !== false,
+          offsetX: Number.isFinite(ox) ? Math.max(-150, Math.min(150, Math.round(ox))) : 0,
+          offsetY: Number.isFinite(oy) ? Math.max(-150, Math.min(150, Math.round(oy))) : 0,
+          size: Number.isFinite(sz) ? Math.max(16, Math.min(64, Math.round(sz))) : 30,
+          pageMode: pm
+        };
+      }
+
+      function loadSavedStampOpts() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STAMP_STORAGE_KEY) || 'null');
+          return sanitizeStampOpts(raw);
+        } catch (_) {
+          return { ...DEFAULT_STAMP_OPTS };
+        }
+      }
+
+      function persistStampOpts(stampObj) {
+        try {
+          const clean = sanitizeStampOpts(stampObj);
+          if (!clean.dataUrl) {
+            localStorage.removeItem(STAMP_STORAGE_KEY);
+          } else {
+            localStorage.setItem(STAMP_STORAGE_KEY, JSON.stringify(clean));
+          }
+        } catch (_) {}
+      }
 
       function sanitizePdfOpts(raw) {
         if (!raw || typeof raw !== 'object') return { ...DEFAULT_PDF_OPTS };
@@ -2667,6 +2931,7 @@
           searchQuery: '',
           pdfOpts: loadCachedPdfOpts(),
           uiPrefs: loadCachedUiPrefs(),
+          stamp: loadSavedStampOpts(),
           lastSignedPdfBytes: null
         };
       }
@@ -2769,6 +3034,25 @@
         lblBoldness: document.getElementById('lblBoldness'),
         btnResetPreviewOpts: document.getElementById('btnResetPreviewOpts'),
         btnSavePreviewOpts: document.getElementById('btnSavePreviewOpts'),
+        stampFileInput: document.getElementById('stampFileInput'),
+        stampThumbImg: document.getElementById('stampThumbImg'),
+        stampThumbPlaceholder: document.getElementById('stampThumbPlaceholder'),
+        btnPickStamp: document.getElementById('btnPickStamp'),
+        btnClearStamp: document.getElementById('btnClearStamp'),
+        stampStatusText: document.getElementById('stampStatusText'),
+        chkStampEnabled: document.getElementById('chkStampEnabled'),
+        chkStampRemoveBg: document.getElementById('chkStampRemoveBg'),
+        stampAdjustRow: document.getElementById('stampAdjustRow'),
+        sliderStampX: document.getElementById('sliderStampX'),
+        sliderStampY: document.getElementById('sliderStampY'),
+        sliderStampSize: document.getElementById('sliderStampSize'),
+        lblStampX: document.getElementById('lblStampX'),
+        lblStampY: document.getElementById('lblStampY'),
+        lblStampSize: document.getElementById('lblStampSize'),
+        selectStampPages: document.getElementById('selectStampPages'),
+        btnResetStampPos: document.getElementById('btnResetStampPos'),
+        btnPrintPreviewPdf: document.getElementById('btnPrintPreviewPdf'),
+        pdfPrintSheet: document.getElementById('pdfPrintSheet'),
         previewCanvasArea: document.getElementById('previewCanvasArea'),
         btnUploadDrivePdf: document.getElementById('btnUploadDrivePdf'),
         btnLocalDownloadPdf: document.getElementById('btnLocalDownloadPdf'),
@@ -3460,6 +3744,76 @@
         return null;
       }
 
+      function loadImageElement(src) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('도장 이미지를 불러오지 못했습니다.'));
+          img.src = src;
+        });
+      }
+
+      async function processStampFileToDataUrl(file) {
+        const rawDataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('도장 파일을 읽지 못했습니다.'));
+          reader.readAsDataURL(file);
+        });
+        const img = await loadImageElement(rawDataUrl);
+        const maxSide = 320;
+        const ratio = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round((img.width || 1) * ratio));
+        const h = Math.max(1, Math.round((img.height || 1) * ratio));
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const cctx = c.getContext('2d');
+        cctx.clearRect(0, 0, w, h);
+        cctx.drawImage(img, 0, 0, w, h);
+        return c.toDataURL('image/png');
+      }
+
+      async function renderStampPngBytes(dataUrl, removeBg = true) {
+        if (!dataUrl) return null;
+        const img = await loadImageElement(dataUrl);
+        const w = Math.max(1, img.width || 1);
+        const h = Math.max(1, img.height || 1);
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const cctx = c.getContext('2d');
+        cctx.clearRect(0, 0, w, h);
+        cctx.drawImage(img, 0, 0, w, h);
+
+        if (removeBg) {
+          const imgData = cctx.getImageData(0, 0, w, h);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const a = d[i + 3];
+            if (a === 0) continue;
+            const r = d[i];
+            const g = d[i + 1];
+            const b = d[i + 2];
+            const maxC = Math.max(r, g, b);
+            const minC = Math.min(r, g, b);
+            const chroma = maxC - minC;
+            const lum = (r * 0.299 + g * 0.587 + b * 0.114);
+            if (chroma < 26 && lum > 222) {
+              d[i + 3] = 0;
+            } else if (chroma < 38 && lum > 195) {
+              const factor = Math.max(0, Math.min(1, (222 - lum) / 27));
+              d[i + 3] = Math.round(a * factor);
+            }
+          }
+          cctx.putImageData(imgData, 0, 0);
+        }
+
+        const outUrl = c.toDataURL('image/png');
+        const b64 = outUrl.split(',')[1] || '';
+        return base64ToUint8Array(b64);
+      }
+
       async function buildSignedPdfBytes() {
         if (!state.pdfBytes) throw new Error('불러온 PDF가 없습니다.');
         const pdfDoc = await window.PDFLib.PDFDocument.load(state.pdfBytes.slice(0));
@@ -3491,6 +3845,41 @@
 
           page.drawImage(pngImg, { x: drawX, y: drawY, width: drawW, height: drawH });
         }
+
+        // 우측 상단 빈 여백에 교사 도장 자동 날인
+        if (state.stamp && state.stamp.enabled && state.stamp.dataUrl && pages.length > 0) {
+          const stampBytes = await renderStampPngBytes(state.stamp.dataUrl, state.stamp.removeBg !== false);
+          if (stampBytes) {
+            const stampImg = await pdfDoc.embedPng(stampBytes);
+            const targetSize = Math.max(16, Math.min(64, Number(state.stamp.size) || 30));
+            const ratio = targetSize / Math.max(stampImg.width || 1, stampImg.height || 1);
+            const drawW = stampImg.width * ratio;
+            const drawH = stampImg.height * ratio;
+            const stOffX = Number(state.stamp.offsetX) || 0;
+            const stOffY = Number(state.stamp.offsetY) || 0;
+            const targetPageIndices = state.stamp.pageMode === 'all'
+              ? pages.map((_, idx) => idx)
+              : [0];
+
+            for (const pIdx of targetPageIndices) {
+              const page = pages[pIdx];
+              if (!page) continue;
+              const pageSize = page.getSize();
+              const baseAnchorX = Math.max(40, pageSize.width - 58);
+              const baseAnchorY = Math.max(40, pageSize.height - 54);
+              const drawX = baseAnchorX - drawW / 2 + stOffX;
+              const drawY = baseAnchorY - drawH / 2 + stOffY;
+              page.drawImage(stampImg, {
+                x: drawX,
+                y: drawY,
+                width: drawW,
+                height: drawH,
+                opacity: 0.92
+              });
+            }
+          }
+        }
+
         return await pdfDoc.save();
       }
 
@@ -4170,10 +4559,119 @@ let attBgSyncQueue = Promise.resolve();
         els.lblBoldness.textContent = `${state.pdfOpts.boldness.toFixed(1)}x`;
       }
 
+      function syncStampUI() {
+        const st = state.stamp || DEFAULT_STAMP_OPTS;
+        const hasStamp = Boolean(st.dataUrl);
+
+        els.chkStampEnabled.checked = st.enabled !== false;
+        els.chkStampRemoveBg.checked = st.removeBg !== false;
+        els.sliderStampX.value = String(st.offsetX || 0);
+        els.sliderStampY.value = String(st.offsetY || 0);
+        els.sliderStampSize.value = String(st.size || 30);
+        els.selectStampPages.value = st.pageMode === 'all' ? 'all' : 'first';
+
+        const signX = (st.offsetX || 0) > 0 ? '+' : '';
+        const signY = (st.offsetY || 0) > 0 ? '+' : '';
+        els.lblStampX.textContent = `${signX}${st.offsetX || 0} pt`;
+        els.lblStampY.textContent = `${signY}${st.offsetY || 0} pt`;
+        els.lblStampSize.textContent = `${st.size || 30} pt`;
+
+        if (hasStamp) {
+          els.stampThumbImg.src = st.dataUrl;
+          els.stampThumbImg.classList.remove('hidden');
+          els.stampThumbPlaceholder.classList.add('hidden');
+          els.btnPickStamp.textContent = '🖼️ 도장 변경';
+          els.btnClearStamp.classList.remove('hidden');
+          els.stampAdjustRow.classList.remove('hidden');
+          const nameLabel = st.fileName ? `${st.fileName} · ` : '';
+          els.stampStatusText.textContent = st.enabled
+            ? `${nameLabel}우측 상단 여백 자동 날인`
+            : `${nameLabel}도장 꺼짐`;
+        } else {
+          els.stampThumbImg.removeAttribute('src');
+          els.stampThumbImg.classList.add('hidden');
+          els.stampThumbPlaceholder.classList.remove('hidden');
+          els.btnPickStamp.textContent = '🖼️ 도장 사진 지정';
+          els.btnClearStamp.classList.add('hidden');
+          els.stampAdjustRow.classList.add('hidden');
+          els.stampStatusText.textContent = '도장 사진 미지정 (우측 상단 여백에 자동 날인)';
+        }
+      }
+
       function schedulePreviewUpdate() {
         syncPreviewSlidersUI();
+        syncStampUI();
         clearTimeout(previewTimer);
         previewTimer = setTimeout(renderPdfPreview, 170);
+      }
+
+      async function printPreviewPdf() {
+        const btn = els.btnPrintPreviewPdf;
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = '⏳ 인쇄 준비 중...';
+
+        try {
+          const signedBytes = state.lastSignedPdfBytes || (await buildSignedPdfBytes());
+          state.lastSignedPdfBytes = signedBytes;
+
+          const pdfDoc = await loadPdfDocumentSafe(signedBytes);
+          els.pdfPrintSheet.innerHTML = '';
+
+          let isLandscape = false;
+          const imgPromises = [];
+
+          for (let p = 1; p <= pdfDoc.numPages; p++) {
+            const page = await pdfDoc.getPage(p);
+            const baseVp = page.getViewport({ scale: 1.0 });
+            if (p === 1) {
+              isLandscape = baseVp.width > baseVp.height;
+            }
+
+            const renderScale = 2.6;
+            const renderVp = page.getViewport({ scale: renderScale });
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = Math.round(renderVp.width);
+            offCanvas.height = Math.round(renderVp.height);
+            await page.render({ canvasContext: offCanvas.getContext('2d'), viewport: renderVp }).promise;
+
+            const pageDiv = document.createElement('div');
+            pageDiv.className = 'pdf-print-page';
+            const img = document.createElement('img');
+            img.alt = `PDF ${p}페이지`;
+            img.src = offCanvas.toDataURL('image/png');
+            pageDiv.appendChild(img);
+            els.pdfPrintSheet.appendChild(pageDiv);
+
+            imgPromises.push(
+              img.decode ? img.decode().catch(() => {}) : new Promise(res => { img.onload = res; img.onerror = res; })
+            );
+          }
+
+          let dynStyle = document.getElementById('dynamicPrintPageStyle');
+          if (!dynStyle) {
+            dynStyle = document.createElement('style');
+            dynStyle.id = 'dynamicPrintPageStyle';
+            document.head.appendChild(dynStyle);
+          }
+          dynStyle.textContent = `@page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: 0; }`;
+
+          await Promise.all(imgPromises);
+
+          const cleanupPrintSheet = () => {
+            els.pdfPrintSheet.innerHTML = '';
+            window.removeEventListener('afterprint', cleanupPrintSheet);
+          };
+          window.addEventListener('afterprint', cleanupPrintSheet);
+
+          window.print();
+          setTimeout(cleanupPrintSheet, 60000);
+        } catch (err) {
+          showToast(`인쇄 준비 실패: ${err.message}`, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
       }
 
       /* =======================================================================
@@ -4641,10 +5139,93 @@ let attBgSyncQueue = Promise.resolve();
 
       els.btnOpenPreview.addEventListener('click', () => {
         syncPreviewSlidersUI();
+        syncStampUI();
         els.btnUploadDrivePdf.classList.toggle('hidden', state.mode !== 'cloud');
         els.previewModal.classList.remove('hidden');
         renderPdfPreview();
       });
+
+      // 우측 상단 도장 사진 지정 및 자동 날인 제어
+      els.btnPickStamp.addEventListener('click', () => {
+        els.stampFileInput.value = '';
+        els.stampFileInput.click();
+      });
+
+      els.stampFileInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await processStampFileToDataUrl(file);
+          state.stamp = sanitizeStampOpts({
+            ...state.stamp,
+            enabled: true,
+            dataUrl,
+            fileName: file.name
+          });
+          persistStampOpts(state.stamp);
+          syncStampUI();
+          schedulePreviewUpdate();
+          showToast(`도장 사진(${file.name})이 지정되었습니다. 우측 상단에 자동으로 찍힙니다.`, 'success');
+        } catch (err) {
+          showToast(`도장 불러오기 실패: ${err.message}`, 'error');
+        }
+      });
+
+      els.btnClearStamp.addEventListener('click', () => {
+        state.stamp = { ...DEFAULT_STAMP_OPTS };
+        persistStampOpts(state.stamp);
+        syncStampUI();
+        schedulePreviewUpdate();
+        showToast('저장된 도장 사진을 삭제했습니다.', 'info');
+      });
+
+      els.chkStampEnabled.addEventListener('change', (e) => {
+        state.stamp.enabled = Boolean(e.target.checked);
+        persistStampOpts(state.stamp);
+        schedulePreviewUpdate();
+      });
+
+      els.chkStampRemoveBg.addEventListener('change', (e) => {
+        state.stamp.removeBg = Boolean(e.target.checked);
+        persistStampOpts(state.stamp);
+        schedulePreviewUpdate();
+      });
+
+      els.sliderStampX.addEventListener('input', (e) => {
+        state.stamp.offsetX = Number(e.target.value);
+        persistStampOpts(state.stamp);
+        schedulePreviewUpdate();
+      });
+
+      els.sliderStampY.addEventListener('input', (e) => {
+        state.stamp.offsetY = Number(e.target.value);
+        persistStampOpts(state.stamp);
+        schedulePreviewUpdate();
+      });
+
+      els.sliderStampSize.addEventListener('input', (e) => {
+        state.stamp.size = Number(e.target.value);
+        persistStampOpts(state.stamp);
+        schedulePreviewUpdate();
+      });
+
+      els.selectStampPages.addEventListener('change', (e) => {
+        state.stamp.pageMode = e.target.value === 'all' ? 'all' : 'first';
+        persistStampOpts(state.stamp);
+        schedulePreviewUpdate();
+      });
+
+      els.btnResetStampPos.addEventListener('click', () => {
+        state.stamp.offsetX = 0;
+        state.stamp.offsetY = 0;
+        state.stamp.size = DEFAULT_STAMP_OPTS.size;
+        state.stamp.pageMode = 'first';
+        persistStampOpts(state.stamp);
+        schedulePreviewUpdate();
+        showToast('도장 위치와 크기가 우측 상단 기본값으로 초기화되었습니다.', 'info');
+      });
+
+      els.btnPrintPreviewPdf.addEventListener('click', printPreviewPdf);
       const closePreviewModal = () => els.previewModal.classList.add('hidden');
       els.btnClosePreview.addEventListener('click', closePreviewModal);
       els.btnClosePreviewFoot.addEventListener('click', closePreviewModal);
@@ -4734,6 +5315,7 @@ let attBgSyncQueue = Promise.resolve();
       els.btnLogoutWipe.addEventListener('click', () => {
         stopAllVoiceCall();
         clearCanvas();
+        try { localStorage.removeItem(STAMP_STORAGE_KEY); } catch (_) {}
         state = createInitialState();
         els.appShell.classList.add('hidden');
         els.lockScreen.classList.remove('hidden');
