@@ -2047,6 +2047,7 @@
       const PUBLIC_APP_URL = ''; // 선택 사항: GitHub Pages 등 배포된 https:// 주소 (비워두면 현재 접속 주소 자동 사용)
       const AUTH_CACHE_KEY = 'att_esign_auth_v1';
       const SHEET_CACHE_KEY = 'att_esign_sheet_v1';
+      const HIDDEN_ORPHANS_KEY = 'att_esign_hidden_orphans_v1';
       const PDF_OPTS_CACHE_KEY = 'att_esign_pdf_opts_v1';
       const UI_PREFS_CACHE_KEY = 'att_esign_ui_prefs_v1';
       
@@ -6041,7 +6042,10 @@ let attBgSyncQueue = Promise.resolve();
       els.btnLogoutWipe.addEventListener('click', () => {
         stopAllVoiceCall();
         clearCanvas();
-        try { localStorage.removeItem(STAMP_STORAGE_KEY); } catch (_) {}
+        try {
+          localStorage.removeItem(STAMP_STORAGE_KEY);
+          localStorage.removeItem(HIDDEN_ORPHANS_KEY);
+        } catch (_) {}
         state = createInitialState();
         els.appShell.classList.add('hidden');
         els.lockScreen.classList.remove('hidden');
@@ -6181,8 +6185,15 @@ let attBgSyncQueue = Promise.resolve();
       });
 
       // 이전 파일명 서명 기록 1클릭 복구 배너
+      /** "복구 안 함"을 누른 기록. 이 기기에서 안내만 숨기고 드라이브의 서명은 지우지 않음 */
+      function loadHiddenOrphans() {
+        try { return JSON.parse(localStorage.getItem(HIDDEN_ORPHANS_KEY) || '[]'); } catch (_) { return []; }
+      }
+
       function renderOrphanRecoveryBar() {
-        const list = state.orphanedRecords || [];
+        const hidden = loadHiddenOrphans();
+        const hideId = (item) => `${state.selectedFolderId}|${item.key}`;
+        const list = (state.orphanedRecords || []).filter(item => !hidden.includes(hideId(item)));
         if (state.mode !== 'cloud' || list.length === 0) {
           els.orphanRecoveryBar.classList.add('hidden');
           els.orphanRecoveryActions.innerHTML = '';
@@ -6226,6 +6237,17 @@ let attBgSyncQueue = Promise.resolve();
           });
           els.orphanRecoveryActions.appendChild(btn);
         });
+        const btnHide = document.createElement('button');
+        btnHide.type = 'button';
+        btnHide.className = 'btn btn-light';
+        btnHide.style.cssText = 'min-height:30px; padding:4px 11px; font-size:12px;';
+        btnHide.textContent = '✕ 복구 안 함';
+        btnHide.addEventListener('click', () => {
+          try { localStorage.setItem(HIDDEN_ORPHANS_KEY, JSON.stringify([...hidden, ...list.map(hideId)])); } catch (_) {}
+          els.orphanRecoveryBar.classList.add('hidden');
+          showToast('안내를 숨겼습니다. 이전 서명은 지우지 않았으며, 🚪 시작화면으로 나갔다가 다시 연결하면 안내가 다시 보입니다.', 'info');
+        });
+        els.orphanRecoveryActions.appendChild(btnHide);
       }
 
       // 앱 내 안전한 PDF 파일명 변경 모달
