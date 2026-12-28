@@ -1274,6 +1274,15 @@
       white-space: pre;
     }
 
+    @media (max-width: 1100px) {
+      .top-bar .btn-label-hide-sm { display: none; }
+    }
+    @media (max-width: 700px) {
+      .top-bar { height: auto; flex-wrap: wrap; justify-content: flex-end; padding: 7px 8px; }
+      .top-bar-left { flex: 1 1 100%; }
+      #cloudSelectors { flex: 1; }
+      #cloudSelectors .drive-select { flex: 1 1 0; min-width: 0; max-width: none; }
+    }
     @media (max-width: 820px) {
       .roster-sidebar { width: 200px; }
       .drive-select { max-width: 135px; min-width: 82px; font-size: 12px; }
@@ -1351,6 +1360,8 @@
             <option value="">PDF 선택...</option>
           </select>
           <button type="button" id="btnRenamePdf" class="btn btn-dark btn-icon-sm hidden" title="선택한 PDF 파일 이름 변경 (서명 기록 안전 유지)">✏️</button>
+          <button type="button" id="btnUploadSourcePdf" class="btn btn-dark btn-icon-sm" title="나이스 PDF를 암호화해서 드라이브에 올리기" aria-label="PDF 올리기">⬆️</button>
+          <input type="file" id="sourcePdfInput" accept="application/pdf,.pdf" class="hidden" />
           <button type="button" id="btnRefreshDrive" class="btn btn-dark btn-icon-sm" title="새로고침">🔄</button>
         </div>
 
@@ -1439,6 +1450,12 @@
               <span id="stSignBadge" class="status-chip pending">서명 대기 중</span>
               <span id="cloudSyncBadge" class="sync-chip">☁️ 동기화됨</span>
             </div>
+          </div>
+
+          <div id="unprotectedBar" class="orphan-recovery-bar hidden">
+            <span>⚠️ 드라이브에서 바로 열리는 원본입니다.</span>
+            <button type="button" id="btnProtectPdf" class="btn btn-primary" style="min-height:30px; padding:4px 11px; font-size:12px;">🔒 보호 파일로 바꾸기</button>
+            <button type="button" id="btnProtectAllBar" class="btn btn-light" style="min-height:30px; padding:4px 11px; font-size:12px;">📁 이 폴더 전체 바꾸기</button>
           </div>
 
           <div id="orphanRecoveryBar" class="orphan-recovery-bar hidden">
@@ -1717,12 +1734,13 @@
             <li>우측 상단 <strong>[배포] → [새 배포] → 유형: 웹 앱</strong>에서 다음 사용자로 실행: <strong>나</strong>, 액세스 권한: <strong>모든 사용자</strong>로 설정해 배포하고 생성된 <code>/exec</code> 주소를 복사합니다.</li>
             <li>이 웹 앱 시작 화면에 <code>/exec</code> 주소를 붙여넣고 연결하면 끝! 이후 <strong>폴더·출결 시트·알림 이메일·비밀번호</strong>는 모두 상단 <strong>⚙️ 통합 설정</strong> 한 곳에서 수정하며, 다시 배포할 필요가 없습니다.</li>
           </ol>
+          <p style="margin-top:10px; line-height:1.55;"><strong>이미 설치한 경우 업데이트:</strong> 코드 원클릭 복사 → Apps Script의 Code.gs 내용을 모두 지우고 붙여넣기 → 저장 → <strong>배포 &gt; 배포 관리 &gt; ✏️ 수정 &gt; 버전: 새 버전 &gt; 배포</strong>. ('새 배포'가 아니라 이렇게 해야 기존 웹앱 URL이 유지됩니다.)</p>
         </div>
 
         <div class="guide-steps">
           <strong style="display:block; margin-bottom:8px; font-size:14px; color:#0f172a;">② 교실 &amp; 모바일 원격 서명 사용법</strong>
           <ul>
-            <li><strong>PDF 업로드:</strong> 상단 <strong>⚙️ 통합 설정</strong>의 <strong>📁 드라이브 폴더 열기</strong>를 눌러 나이스 <strong>학급별출결현황 PDF</strong>를 올린 뒤 새로고침(🔄)을 누르면 출결 사항이 있는 학생만 자동 추출됩니다.</li>
+            <li><strong>PDF 업로드:</strong> 상단 <strong>⚙️ 통합 설정</strong>의 <strong>📁 드라이브 폴더 열기</strong>를 눌러 나이스 <strong>학급별출결현황 PDF</strong>를 올린 뒤 새로고침(🔄)을 누르거나, 상단 <strong>⬆️</strong>로 암호화해서 바로 올리면 출결 사항이 있는 학생만 자동 추출됩니다.</li>
             <li><strong>출결 상세 시트 연동 (선택):</strong> <strong>⚙️ 통합 설정</strong>에서 학급 출결 기록 스프레드시트를 선택하면 날짜·교시·사유별 상세 내역이 교실 화면과 학생 원격 링크 화면에 함께 표시됩니다.</li>
             <li><strong>이전 서명 기록 불러오기:</strong> 다른 월·PDF에서 이미 서명한 이력이 있는 학생은 서명란 상단에 <strong>📥 이전 서명 불러오기</strong> 버튼이 자동으로 나타납니다. 불러온 뒤 확인하고 <strong>✓ 서명 저장</strong>을 누르면 반영됩니다.</li>
             <li><strong>모바일 원격 링크:</strong> <code>https://</code> 주소(GitHub Pages 등)로 접속한 상태에서 <strong>🔗 링크 복사</strong>를 누르면 학생에게 보낼 안내 문구와 개별 링크를 바로 복사할 수 있습니다.</li>
@@ -1821,16 +1839,35 @@
         <!-- 4) 접속 비밀번호 및 배포 주소 -->
         <div class="config-section">
           <div class="config-section-head">
-            <span>🔐 4. 접속 비밀번호 &amp; 링크 기본 주소 (선택)</span>
+            <span>🔐 4. 접속 비밀번호 &amp; 링크 기본 주소</span>
           </div>
           <div class="form-field">
-            <label for="cfgPasswordInput" class="form-label">접속 비밀번호 (비워두면 비밀번호 없이 바로 접속)</label>
-            <input type="text" id="cfgPasswordInput" class="form-input" style="padding:8px 11px; font-size:13px;" placeholder="비밀번호 없음 (원하는 경우 입력)" autocomplete="off" />
+            <label for="cfgPasswordInput" class="form-label">접속 비밀번호 (8자 이상 · 학생 원격 링크를 만들려면 필요)</label>
+            <input type="text" id="cfgPasswordInput" class="form-input" style="padding:8px 11px; font-size:13px;" placeholder="비밀번호 없음" autocomplete="off" />
           </div>
           <div class="form-field">
             <label for="cfgPublicUrlInput" class="form-label">배포 웹 앱 주소 (선택 · 비워두면 현재 접속한 https:// 주소 자동 사용)</label>
             <input type="url" id="cfgPublicUrlInput" class="form-input" style="padding:8px 11px; font-size:13px;" placeholder="예: https://아이디.github.io/저장소명/" />
           </div>
+        </div>
+
+        <!-- 폴더 전체 보호 -->
+        <div class="config-section">
+          <div class="config-section-head">
+            <span>🔒 지금 폴더의 PDF 모두 보호하기</span>
+            <button type="button" id="btnProtectAll" class="btn btn-light" style="min-height:28px; padding:3px 10px; font-size:11.5px;">📁 이 폴더 전체 바꾸기</button>
+          </div>
+          <div class="config-hint">상단에서 고른 폴더의 PDF를 차례로 보호 파일로 바꿉니다. 이미 바꾼 파일은 건너뜁니다.</div>
+        </div>
+
+        <!-- 5) 보호 해제 내려받기 -->
+        <div class="config-section">
+          <div class="config-section-head">
+            <span>🔓 5. 보호 PDF를 일반 PDF로 내려받기</span>
+            <button type="button" id="btnUnprotect" class="btn btn-light" style="min-height:28px; padding:3px 10px; font-size:11.5px;">보호 PDF 파일 선택</button>
+          </div>
+          <input type="file" id="unprotectInput" accept="application/pdf,.pdf" class="hidden" />
+          <div class="config-hint">내려받은 파일은 누구나 열 수 있으니 관리에 주의해 주세요.</div>
         </div>
       </div>
 
@@ -1884,6 +1921,20 @@
       </div>
       <div class="modal-foot" style="justify-content:flex-end;">
         <button type="button" id="btnClosePrevSigModalFoot" class="btn btn-subtle">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="protectAllModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="protectAllTitle">
+    <div class="modal-box modal-sm">
+      <div class="modal-head">
+        <div id="protectAllTitle" class="modal-title">🔒 보호 파일로 바꾸는 중</div>
+      </div>
+      <div class="modal-body">
+        <p id="protectAllStatus" role="status" style="font-size:14px; line-height:1.6; color:#334155; white-space:pre-line; overflow-wrap:anywhere;"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="btnCloseProtectAll" class="btn btn-primary" disabled>확인</button>
       </div>
     </div>
   </div>
@@ -2008,6 +2059,12 @@
         ' */',
         'const DEFAULT_ROOT_FOLDER_NAME = "출결_전자서명";',
         'const CONFIG_PROP_KEY = "ATT_ESIGN_CONFIG_V1";',
+        'const FILE_KEY_PROP = "ATT_ESIGN_FILE_KEY_V1";',
+        'const LOGIN_FAIL_PROP = "ATT_ESIGN_LOGIN_FAIL_V1";',
+        'const TOKENS_SEALED_PROP = "ATT_ESIGN_TOKENS_SEALED_V1";',
+        'const RESET_PASSWORD = "1234";',
+        'const LOGIN_MAX_FAILS = 10;',
+        'const LOGIN_BLOCK_MINUTES = 10;',
         'const SIG_FILE_NAME = "_서명데이터.json";',
         'const TOKEN_FILE_NAME = "_원격서명토큰.json";',
         'const OUTPUT_FOLDER_NAME = "_서명완료_PDF";',
@@ -2022,6 +2079,14 @@
         '  }',
         '  const quota = MailApp.getRemainingDailyQuota();',
         '  Logger.log("권한 승인 완료! 기본 폴더: " + root.getName() + " (" + root.getUrl() + ") / 남은 메일 한도: " + quota);',
+        '}',
+        '',
+        '/** 비밀번호를 잊었을 때만 편집기에서 실행: 1234로 초기화 (보호 파일은 그대로 열립니다) */',
+        'function resetPassword() {',
+        '  const cfg = loadStoredConfig();',
+        '  cfg.password = RESET_PASSWORD;',
+        '  persistConfig(cfg);',
+        '  PropertiesService.getScriptProperties().deleteProperty(LOGIN_FAIL_PROP);',
         '}',
         '',
         'function doGet() {',
@@ -2042,10 +2107,9 @@
         '    if (action === "submitRemoteSignature") return handleSubmitRemoteSignature(req.token, req.inputName, req.signature);',
         '',
         '    // 2) 교사 액션 (통합 설정에 비밀번호가 지정된 경우에만 검증)',
-        '    const cfg = loadStoredConfig();',
-        '    if (cfg.password && String(req.password || "") !== cfg.password) {',
-        '      return jsonRes({ ok: false, error: "비밀번호가 올바르지 않습니다." });',
-        '    }',
+        '    const password = String(loadStoredConfig().password || "");',
+        '    const loginError = password ? checkLogin(req, password) : "";',
+        '    if (loginError) return jsonRes({ ok: false, error: loginError });',
         '',
         '    if (action === "getConfig") return handleGetConfig();',
         '    if (action === "saveConfig") return handleSaveConfig(req.config || {});',
@@ -2058,6 +2122,8 @@
         '    if (action === "loadPdfAndSignatures") return handleLoadPdfAndSignatures(req.folderId, req.fileId);',
         '    if (action === "listSpreadsheets") return handleListSpreadsheets(req.query);',
         '    if (action === "loadAttendanceDetails") return handleLoadAttendanceDetails(req.startDate, req.endDate, req.sheetId, req.sheetName);',
+        '    if (action === "saveProtectedPdf") return handleSaveProtectedPdf(req);',
+        '    if (action === "sealLegacyData") return handleSealLegacyData(req.folderId, req.fileId, req.encrypted || {});',
         '    if (action === "renamePdf") return handleRenamePdf(req.folderId, req.fileId, req.newName);',
         '    if (action === "recoverOrphanedSignatures") return handleRecoverOrphanedSignatures(req.folderId, req.fileId, req.sourceKey);',
         '    if (action === "loadPreviousSignatures") return handleLoadPreviousSignatures(req.excludeFolderId, req.excludeFileId, req.excludeFileName);',
@@ -2087,18 +2153,95 @@
         '    publicAppUrl: "",',
         '    pdfOpts: null',
         '  };',
-        '  try {',
-        '    const raw = PropertiesService.getScriptProperties().getProperty(CONFIG_PROP_KEY);',
-        '    if (!raw) return defaults;',
-        '    const parsed = JSON.parse(raw);',
-        '    return Object.assign({}, defaults, parsed || {});',
-        '  } catch (e) {',
-        '    return defaults;',
-        '  }',
+        '  // 읽기 실패를 기본값으로 넘기면 비밀번호 없이 열리므로 오류를 그대로 냄',
+        '  const raw = PropertiesService.getScriptProperties().getProperty(CONFIG_PROP_KEY);',
+        '  return Object.assign({}, defaults, raw ? JSON.parse(raw) : {});',
         '}',
         '',
         'function persistConfig(cfg) {',
         '  PropertiesService.getScriptProperties().setProperty(CONFIG_PROP_KEY, JSON.stringify(cfg));',
+        '}',
+        '',
+        'let cachedFileKey = "";',
+        '',
+        '/** 보호 파일을 푸는 열쇠. 이 속성을 지우면 보호 파일과 서명을 다시 열 수 없습니다. */',
+        'function getFileKey() {',
+        '  const props = PropertiesService.getScriptProperties();',
+        '  const saved = props.getProperty(FILE_KEY_PROP);',
+        '  if (saved) return saved;',
+        '  const lock = LockService.getScriptLock();',
+        '  lock.waitLock(15000);',
+        '  try {',
+        '    const again = props.getProperty(FILE_KEY_PROP);',
+        '    if (again) return again;',
+        '    const seed = Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid();',
+        '    const key = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, seed));',
+        '    props.setProperty(FILE_KEY_PROP, key);',
+        '    return key;',
+        '  } finally { lock.releaseLock(); }',
+        '}',
+        '',
+        'function hmacBytes(text) {',
+        '  cachedFileKey = cachedFileKey || getFileKey();',
+        '  return Utilities.computeHmacSha256Signature(text, cachedFileKey, Utilities.Charset.UTF_8);',
+        '}',
+        '',
+        'function xorWithKeystream(bytes, nonce) {',
+        '  let ks = [];',
+        '  return bytes.map(function(b, i) {',
+        '    if (i % 32 === 0) ks = hmacBytes("meta|" + nonce + "|" + (i / 32));',
+        '    return ((b ^ ks[i % 32]) << 24) >> 24;',
+        '  });',
+        '}',
+        '',
+        '/** 이름·출결처럼 서버가 읽어야 하는 짧은 정보의 암호화 (서명은 브라우저가 AES로 암호화) */',
+        'function sealMeta(obj) {',
+        '  const nonce = Utilities.getUuid();',
+        '  return nonce + "." + Utilities.base64Encode(xorWithKeystream(Utilities.newBlob(JSON.stringify(obj)).getBytes(), nonce));',
+        '}',
+        '',
+        'function openMeta(sealed) {',
+        '  const parts = String(sealed).split(".");',
+        '  return JSON.parse(Utilities.newBlob(xorWithKeystream(Utilities.base64Decode(parts[1]), parts[0])).getDataAsString("UTF-8"));',
+        '}',
+        '',
+        'function studentSigId(studentKey) {',
+        '  return Utilities.base64Encode(hmacBytes("sid|" + studentKey));',
+        '}',
+        '',
+        '/** 토큰 자체는 저장하지 않고 해시만 저장 (드라이브 파일로 링크를 복원할 수 없도록) */',
+        'function tokenId(token) {',
+        '  return Utilities.base64Encode(hmacBytes("tok|" + String(token || "")));',
+        '}',
+        '',
+        '/** 저장된 세션 열쇠나 비밀번호를 확인. 비밀번호를 10번 틀리면 10분간 비밀번호 로그인을 막음 */',
+        'function checkLogin(req, password) {',
+        '  // 학생이 일부러 틀려도 이미 로그인한 교사 기기는 계속 쓸 수 있도록 세션 열쇠를 먼저 확인',
+        '  if (req.sessionKey && String(req.sessionKey) === loginSessionKey(password)) return "";',
+        '  const lock = LockService.getScriptLock();',
+        '  lock.waitLock(15000);',
+        '  try {',
+        '    const props = PropertiesService.getScriptProperties();',
+        '    const st = JSON.parse(props.getProperty(LOGIN_FAIL_PROP) || "{}");',
+        '    const now = Date.now();',
+        '    if (st.until > now) return "비밀번호를 여러 번 틀려 로그인이 막혔습니다. " + Math.ceil((st.until - now) / 60000) + "분 뒤에 다시 시도해 주세요.";',
+        '    if (String(req.password || "") === password) {',
+        '      if (st.count || st.until) props.deleteProperty(LOGIN_FAIL_PROP);',
+        '      return "";',
+        '    }',
+        '    const count = (st.count || 0) + 1;',
+        '    if (count >= LOGIN_MAX_FAILS) {',
+        '      props.setProperty(LOGIN_FAIL_PROP, JSON.stringify({ until: now + LOGIN_BLOCK_MINUTES * 60000 }));',
+        '      return "비밀번호를 " + count + "번 틀려 " + LOGIN_BLOCK_MINUTES + "분간 로그인을 막습니다.";',
+        '    }',
+        '    props.setProperty(LOGIN_FAIL_PROP, JSON.stringify({ count: count }));',
+        '    return "비밀번호가 일치하지 않습니다. " + (LOGIN_MAX_FAILS - count) + "번 더 틀리면 " + LOGIN_BLOCK_MINUTES + "분간 로그인이 막힙니다.";',
+        '  } finally { lock.releaseLock(); }',
+        '}',
+        '',
+        '/** 비밀번호를 바꾸면 함께 바뀌어 다른 기기의 저장된 로그인이 풀림 */',
+        'function loginSessionKey(password) {',
+        '  return Utilities.base64Encode(hmacBytes("login|" + password));',
         '}',
         '',
         'function extractDriveId(raw) {',
@@ -2129,7 +2272,7 @@
         'function formatKstDateTime(val) {',
         '  if (!val) return "";',
         '  const s = String(val).trim();',
-        '  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s)) return s;',
+        '  if (/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(s)) return s;',
         '  const d = new Date(s);',
         '  if (isNaN(d.getTime())) return s;',
         '  return Utilities.formatDate(d, "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");',
@@ -2138,6 +2281,8 @@
         'function handleGetConfig() {',
         '  const cfg = loadStoredConfig();',
         '  const root = ensureRootFolder();',
+        '  const fileKey = getFileKey();',
+        '  sealLegacyTokens(root);',
         '  let sheetTitle = "";',
         '  if (cfg.attendanceSheetId) {',
         '    try { sheetTitle = SpreadsheetApp.openById(cfg.attendanceSheetId).getName(); } catch (e) {}',
@@ -2149,6 +2294,8 @@
         '      rootFolderName: root.getName(),',
         '      rootFolderUrl: root.getUrl(),',
         '      password: cfg.password || "",',
+        '      fileKey: fileKey,',
+        '      sessionKey: loginSessionKey(String(cfg.password || "")),',
         '      notifyEnabled: cfg.notifyEnabled !== false,',
         '      notifyEmail: cfg.notifyEmail || "",',
         '      attendanceSheetId: cfg.attendanceSheetId || "",',
@@ -2163,6 +2310,10 @@
         '',
         'function handleSaveConfig(input) {',
         '  const cfg = loadStoredConfig();',
+        '  const nextPassword = String(input.password || "").trim();',
+        '  if (nextPassword !== String(cfg.password || "") && nextPassword.length < 8) {',
+        '    return jsonRes({ ok: false, error: "새 비밀번호는 8자 이상으로 설정해 주세요. (한 번 정한 비밀번호는 비울 수 없습니다)" });',
+        '  }',
         '  const nextRootId = extractDriveId(input.rootFolderId);',
         '  if (nextRootId) {',
         '    try {',
@@ -2191,7 +2342,7 @@
         '  cfg.attendanceSheetName = String(input.attendanceSheetName || "출결").trim() || "출결";',
         '  cfg.notifyEnabled = input.notifyEnabled !== false;',
         '  cfg.notifyEmail = String(input.notifyEmail || "").trim();',
-        '  cfg.password = String(input.password || "").trim();',
+        '  cfg.password = nextPassword;',
         '  cfg.publicAppUrl = String(input.publicAppUrl || "").trim();',
         '  persistConfig(cfg);',
         '  ensureRootFolder();',
@@ -2285,13 +2436,10 @@
         '  return jsonRes({ ok: true, id: folder.getId(), name: folder.getName(), url: folder.getUrl() });',
         '}',
         '',
+        '/** 읽기 실패를 빈 값으로 넘기면 다음 저장 때 기존 서명이 지워지므로 오류를 그대로 냄 */',
         'function readJsonFile(folder, fileName) {',
         '  const files = folder.getFilesByName(fileName);',
-        '  if (!files.hasNext()) return {};',
-        '  try {',
-        '    const raw = files.next().getBlob().getDataAsString("UTF-8");',
-        '    return raw ? JSON.parse(raw) : {};',
-        '  } catch (e) { return {}; }',
+        '  return files.hasNext() ? JSON.parse(files.next().getBlob().getDataAsString("UTF-8") || "{}") : {};',
         '}',
         '',
         'function writeJsonFile(folder, fileName, dataObj) {',
@@ -2299,6 +2447,15 @@
         '  const files = folder.getFilesByName(fileName);',
         '  if (files.hasNext()) files.next().setContent(jsonStr);',
         '  else folder.createFile(fileName, jsonStr, MimeType.PLAIN_TEXT);',
+        '}',
+        '',
+        '/** 드라이브 버전 기록에 평문이 남지 않도록 새 파일로 저장하고 예전 파일은 휴지통으로 이동 */',
+        'function replaceJsonFile(folder, fileName, dataObj) {',
+        '  const old = folder.getFilesByName(fileName);',
+        '  const oldFiles = [];',
+        '  while (old.hasNext()) oldFiles.push(old.next());',
+        '  folder.createFile(fileName, JSON.stringify(dataObj), MimeType.PLAIN_TEXT);',
+        '  oldFiles.forEach(function (f) { f.setTrashed(true); });',
         '}',
         '',
         'function normalizeSheetDate(val) {',
@@ -2425,14 +2582,53 @@
         'function getSigBucket(allSigs, fileId, fileName) {',
         '  const byName = (fileName && allSigs[fileName] && typeof allSigs[fileName] === "object") ? allSigs[fileName] : {};',
         '  const byId = (fileId && allSigs[fileId] && typeof allSigs[fileId] === "object") ? allSigs[fileId] : {};',
-        '  return Object.assign({}, byName, byId);',
+        '  return mergeSigBuckets(byName, byId);',
+        '}',
+        '',
+        '/** 예전 평문 서명의 키("반/번호|이름")인지 확인. 암호화된 서명의 키(base64)에는 "|"가 없음 */',
+        'function isPlainKey(key) {',
+        '  return key.indexOf("|") >= 0;',
+        '}',
+        '',
+        '/** 같은 학생의 서명이 평문과 암호문으로 하나씩 있어도 newer 쪽만 남김 */',
+        'function mergeSigBuckets(older, newer) {',
+        '  const idOf = function (k) { return isPlainKey(k) ? studentSigId(k) : k; };',
+        '  const out = {};',
+        '  const olderKeys = Object.keys(older);',
+        '  if (olderKeys.length > 0) {',
+        '    const taken = {};',
+        '    Object.keys(newer).forEach(function (k) { taken[idOf(k)] = true; });',
+        '    olderKeys.forEach(function (k) { if (!taken[idOf(k)]) out[k] = older[k]; });',
+        '  }',
+        '  return Object.assign(out, newer);',
+        '}',
+        '',
+        'function findSignature(bucket, studentKey) {',
+        '  return bucket[studentSigId(studentKey)] || bucket[studentKey];',
+        '}',
+        '',
+        'function removeSignature(bucket, studentKey) {',
+        '  const existed = Boolean(findSignature(bucket, studentKey));',
+        '  delete bucket[studentSigId(studentKey)];',
+        '  delete bucket[studentKey];',
+        '  return existed;',
+        '}',
+        '',
+        '/** enc가 있으면 학생을 알아볼 수 없는 키로 저장 (없으면 예전 화면에서 온 평문이며, 다음에 교사가 열 때 암호화됨) */',
+        'function putSignature(bucket, studentKey, signature, updatedAt) {',
+        '  removeSignature(bucket, studentKey);',
+        '  if (signature && typeof signature.enc === "string") {',
+        '    bucket[studentSigId(studentKey)] = { enc: signature.enc, updatedAt: updatedAt };',
+        '  } else {',
+        '    bucket[studentKey] = Object.assign({}, signature || {}, { updatedAt: updatedAt });',
+        '  }',
         '}',
         '',
         'function migrateSigKeyToFileId(allSigs, fileId, fileName) {',
         '  if (!fileId) return false;',
         '  let changed = false;',
         '  if (fileName && fileName !== fileId && allSigs[fileName] && typeof allSigs[fileName] === "object") {',
-        '    const merged = Object.assign({}, allSigs[fileName], allSigs[fileId] || {});',
+        '    const merged = mergeSigBuckets(allSigs[fileName], allSigs[fileId] || {});',
         '    allSigs[fileId] = merged;',
         '    delete allSigs[fileName];',
         '    changed = true;',
@@ -2493,6 +2689,73 @@
         '  });',
         '}',
         '',
+        '/** 발급된 원격 링크가 이름·ID가 바뀐 PDF를 계속 가리키도록 옮김 */',
+        'function moveTokens(folderId, oldId, oldName, newId, newName) {',
+        '  const root = ensureRootFolder();',
+        '  const tokens = readTokens(root);',
+        '  let changed = false;',
+        '  Object.keys(tokens).forEach(function (k) {',
+        '    const t = tokens[k];',
+        '    if (t.folderId === folderId && (t.fileId === oldId || t.pdfFileName === oldName)) {',
+        '      t.fileId = newId;',
+        '      t.pdfFileName = newName;',
+        '      changed = true;',
+        '    }',
+        '  });',
+        '  if (changed) writeJsonFile(root, TOKEN_FILE_NAME, tokens);',
+        '}',
+        '',
+        '/** 보호 PDF를 올림. replaceFileId가 있으면 서명·링크를 모두 이어받은 뒤에만 이전 파일을 휴지통으로 이동 */',
+        'function handleSaveProtectedPdf(req) {',
+        '  const lock = LockService.getScriptLock();',
+        '  if (!lock.tryLock(15000)) return jsonRes({ ok: false, error: "다른 기기에서 작업 중입니다." });',
+        '  try {',
+        '    const folder = DriveApp.getFolderById(req.folderId);',
+        '    const name = String(req.fileName || "학급별출결현황.pdf");',
+        '    const oldId = req.replaceFileId ? String(req.replaceFileId) : "";',
+        '    const newId = folder.createFile(Utilities.newBlob(Utilities.base64Decode(req.pdfBase64), "application/pdf", name)).getId();',
+        '    if (!oldId) return jsonRes({ ok: true, fileId: newId });',
+        '',
+        '    const oldFile = DriveApp.getFileById(oldId);',
+        '    const oldName = oldFile.getName();',
+        '    const allSigs = readJsonFile(folder, SIG_FILE_NAME);',
+        '    migrateSigKeyToFileId(allSigs, oldId, oldName);',
+        '    if (allSigs[oldId]) {',
+        '      allSigs[newId] = allSigs[oldId];',
+        '      writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
+        '    }',
+        '    oldFile.setTrashed(true);',
+        '',
+        '    moveTokens(req.folderId, oldId, oldName, newId, name);',
+        '    if (allSigs[oldId]) {',
+        '      delete allSigs[oldId];',
+        '      writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
+        '    }',
+        '    return jsonRes({ ok: true, fileId: newId });',
+        '  } finally { lock.releaseLock(); }',
+        '}',
+        '',
+        '/** 예전 버전이 평문으로 남긴 서명을 암호문으로 바꿈. 그사이 새로 저장된 서명은 건드리지 않음 */',
+        'function handleSealLegacyData(folderId, fileId, encrypted) {',
+        '  const lock = LockService.getScriptLock();',
+        '  if (!lock.tryLock(15000)) return jsonRes({ ok: false, error: "다른 기기에서 작업 중입니다." });',
+        '  try {',
+        '    const folder = DriveApp.getFolderById(folderId);',
+        '    const allSigs = readJsonFile(folder, SIG_FILE_NAME);',
+        '    const bucket = allSigs[fileId] || {};',
+        '    let sealedCount = 0;',
+        '    Object.keys(encrypted).forEach(function (key) {',
+        '      const cur = bucket[key];',
+        '      const next = encrypted[key];',
+        '      if (!isPlainKey(key) || !cur || String(cur.updatedAt || "") !== String(next.updatedAt || "")) return;',
+        '      putSignature(bucket, key, { enc: next.enc }, next.updatedAt);',
+        '      sealedCount++;',
+        '    });',
+        '    if (sealedCount > 0) replaceJsonFile(folder, SIG_FILE_NAME, allSigs);',
+        '    return jsonRes({ ok: true, sealedCount: sealedCount });',
+        '  } finally { lock.releaseLock(); }',
+        '}',
+        '',
         'function handleRenamePdf(folderId, fileId, newName) {',
         '  const lock = LockService.getScriptLock();',
         '  if (!lock.tryLock(15000)) return jsonRes({ ok: false, error: "다른 기기에서 작업 중입니다." });',
@@ -2508,18 +2771,7 @@
         '      writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
         '    }',
         '    file.setName(clean);',
-        '    const root = ensureRootFolder();',
-        '    const tokens = readJsonFile(root, TOKEN_FILE_NAME);',
-        '    let tChanged = false;',
-        '    Object.keys(tokens).forEach(function (k) {',
-        '      const t = tokens[k];',
-        '      if (t && t.folderId === folderId && (t.fileId === fileId || t.pdfFileName === oldName)) {',
-        '        t.fileId = fileId;',
-        '        t.pdfFileName = clean;',
-        '        tChanged = true;',
-        '      }',
-        '    });',
-        '    if (tChanged) writeJsonFile(root, TOKEN_FILE_NAME, tokens);',
+        '    moveTokens(folderId, fileId, oldName, fileId, clean);',
         '    return jsonRes({ ok: true, fileId: fileId, fileName: clean });',
         '  } finally { lock.releaseLock(); }',
         '}',
@@ -2537,24 +2789,13 @@
         '      return jsonRes({ ok: false, error: "복구할 서명 기록을 찾지 못했습니다." });',
         '    }',
         '    migrateSigKeyToFileId(allSigs, fileId, fileName);',
-        '    const merged = Object.assign({}, oldBucket, allSigs[fileId] || {});',
+        '    const merged = sourceKey === fileId ? oldBucket : mergeSigBuckets(oldBucket, allSigs[fileId] || {});',
         '    allSigs[fileId] = merged;',
         '    if (sourceKey !== fileId) delete allSigs[sourceKey];',
         '    writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
         '',
         '    // 이전 파일명으로 발급된 원격 토큰도 새 fileId로 연결 보정',
-        '    const root = ensureRootFolder();',
-        '    const tokens = readJsonFile(root, TOKEN_FILE_NAME);',
-        '    let tChanged = false;',
-        '    Object.keys(tokens).forEach(function (k) {',
-        '      const t = tokens[k];',
-        '      if (t && t.folderId === folderId && (t.pdfFileName === sourceKey || t.fileId === sourceKey)) {',
-        '        t.fileId = fileId;',
-        '        t.pdfFileName = fileName;',
-        '        tChanged = true;',
-        '      }',
-        '    });',
-        '    if (tChanged) writeJsonFile(root, TOKEN_FILE_NAME, tokens);',
+        '    moveTokens(folderId, sourceKey, sourceKey, fileId, fileName);',
         '',
         '    return jsonRes({',
         '      ok: true,',
@@ -2603,13 +2844,14 @@
         '        if (!sig || typeof sig !== "object") return;',
         '        const hasStrokes = Array.isArray(sig.strokes) && sig.strokes.length > 0;',
         '        const hasDataUrl = Boolean(sig.dataUrl);',
-        '        if (!hasStrokes && !hasDataUrl) return;',
+        '        if (!hasStrokes && !hasDataUrl && !sig.enc) return;',
         '',
         '        if (!historyMap[stKey]) historyMap[stKey] = [];',
         '        historyMap[stKey].push({',
         '          folderName: fName,',
         '          fileName: displayFile,',
         '          updatedAt: formatKstDateTime(sig.updatedAt || ""),',
+        '          enc: sig.enc || "",',
         '          banNo: sig.banNo || "",',
         '          name: sig.name || "",',
         '          strokes: hasStrokes ? sig.strokes : [],',
@@ -2620,7 +2862,7 @@
         '    }',
         '  }',
         '',
-        '  // 학생별 최신순 정렬 및 동일 서명 중복 제거 (최대 6건 유지)',
+        '  // 학생별 최신순 정렬 및 동일 서명 중복 제거 (최대 6건 유지, 암호화된 서명의 중복은 브라우저에서 제거)',
         '  Object.keys(historyMap).forEach(function (stKey) {',
         '    historyMap[stKey].sort(function (a, b) {',
         '      return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));',
@@ -2629,7 +2871,7 @@
         '    const seen = {};',
         '    for (let i = 0; i < historyMap[stKey].length && dedup.length < 6; i++) {',
         '      const item = historyMap[stKey][i];',
-        '      const fp = item.strokes && item.strokes.length > 0 ? JSON.stringify(item.strokes) : item.dataUrl;',
+        '      const fp = item.strokes && item.strokes.length > 0 ? JSON.stringify(item.strokes) : (item.dataUrl || item.enc);',
         '      if (seen[fp]) continue;',
         '      seen[fp] = true;',
         '      dedup.push(item);',
@@ -2650,18 +2892,18 @@
         '    const targetKey = fileId || pdfFileName;',
         '    if (fileId) migrateSigKeyToFileId(allSigs, fileId, pdfFileName);',
         '    if (!allSigs[targetKey]) allSigs[targetKey] = {};',
-        '    const sigToSave = Object.assign({}, signature || {}, { updatedAt: kstNow });',
-        '    allSigs[targetKey][studentKey] = sigToSave;',
+        '    putSignature(allSigs[targetKey], studentKey, signature, kstNow);',
         '    writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
         '',
         '    // 교실에서 서명 저장 시 기존에 발급한 해당 학생의 원격 링크 즉시 자동 만료',
         '    const root = ensureRootFolder();',
-        '    const tokens = readJsonFile(root, TOKEN_FILE_NAME);',
+        '    const tokens = readTokens(root);',
+        '    const sid = studentSigId(studentKey);',
         '    let expiredCount = 0;',
         '    Object.keys(tokens).forEach(function (k) {',
         '      const t = tokens[k];',
         '      const samePdf = (fileId && t && t.fileId === fileId) || (t && t.pdfFileName === pdfFileName);',
-        '      if (t && t.folderId === folderId && samePdf && t.studentKey === studentKey && !t.expiredByClassroom) {',
+        '      if (t && t.folderId === folderId && samePdf && t.sid === sid && !t.expiredByClassroom) {',
         '        t.expiredByClassroom = true;',
         '        t.signedAt = kstNow;',
         '        t.expiresAt = Date.now() - 1000;',
@@ -2680,14 +2922,9 @@
         '    const folder = DriveApp.getFolderById(folderId);',
         '    const allSigs = readJsonFile(folder, SIG_FILE_NAME);',
         '    let changed = false;',
-        '    if (fileId && allSigs[fileId] && allSigs[fileId][studentKey]) {',
-        '      delete allSigs[fileId][studentKey];',
-        '      changed = true;',
-        '    }',
-        '    if (pdfFileName && allSigs[pdfFileName] && allSigs[pdfFileName][studentKey]) {',
-        '      delete allSigs[pdfFileName][studentKey];',
-        '      changed = true;',
-        '    }',
+        '    [fileId, pdfFileName].forEach(function (k) {',
+        '      if (k && allSigs[k] && removeSignature(allSigs[k], studentKey)) changed = true;',
+        '    });',
         '    if (changed) writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
         '    return jsonRes({ ok: true });',
         '  } finally { lock.releaseLock(); }',
@@ -2704,29 +2941,75 @@
         '  return jsonRes({ ok: true, fileName: created.getName(), fileUrl: created.getUrl() });',
         '}',
         '',
+        '/** 링크 토큰은 해시로만, 학생 이름·출결은 암호화해 저장 */',
+        'function sealToken(t) {',
+        '  return {',
+        '    folderId: t.folderId,',
+        '    fileId: t.fileId || "",',
+        '    pdfFileName: t.pdfFileName,',
+        '    sid: studentSigId(t.studentKey),',
+        '    meta: sealMeta({',
+        '      studentKey: t.studentKey, banNo: t.banNo, name: t.name, docSummary: t.docSummary || "",',
+        '      domains: t.domains || [], detailLogs: t.detailLogs || [], total: t.total || "-"',
+        '    }),',
+        '    createdAt: t.createdAt,',
+        '    expiresAt: t.expiresAt,',
+        '    signedAt: t.signedAt || null,',
+        '    expiredByClassroom: Boolean(t.expiredByClassroom)',
+        '  };',
+        '}',
+        '',
+        '/** 예전 버전이 평문으로 저장한 링크도 새 형식으로 바꿔 돌려주므로 이미 보낸 링크가 계속 열림 */',
+        'function readTokens(root) {',
+        '  const raw = readJsonFile(root, TOKEN_FILE_NAME);',
+        '  const out = {};',
+        '  Object.keys(raw).forEach(function (k) {',
+        '    if (!raw[k]) return;',
+        '    if (raw[k].meta) out[k] = raw[k];',
+        '    else out[tokenId(k)] = sealToken(raw[k]);',
+        '  });',
+        '  return out;',
+        '}',
+        '',
+        'function sealLegacyTokens(root) {',
+        '  const props = PropertiesService.getScriptProperties();',
+        '  if (props.getProperty(TOKENS_SEALED_PROP)) return;',
+        '  const lock = LockService.getScriptLock();',
+        '  lock.waitLock(15000);',
+        '  try {',
+        '    if (root.getFilesByName(TOKEN_FILE_NAME).hasNext()) replaceJsonFile(root, TOKEN_FILE_NAME, readTokens(root));',
+        '    props.setProperty(TOKENS_SEALED_PROP, "1");',
+        '  } finally { lock.releaseLock(); }',
+        '}',
+        '',
         'function handleCreateRemoteLink(req) {',
+        '  const password = String(loadStoredConfig().password || "");',
+        '  if (!password || password === RESET_PASSWORD) {',
+        '    return jsonRes({ ok: false, error: "링크에는 서버 주소가 들어 있어 비밀번호가 필요합니다. ⚙️ 통합 설정에서 8자 이상 비밀번호를 먼저 정해 주세요." });',
+        '  }',
         '  const lock = LockService.getScriptLock();',
         '  if (!lock.tryLock(15000)) return jsonRes({ ok: false, error: "잠시 후 다시 시도해 주세요." });',
         '  try {',
         '    const root = ensureRootFolder();',
-        '    const tokens = readJsonFile(root, TOKEN_FILE_NAME);',
+        '    const tokens = readTokens(root);',
+        '    const sid = studentSigId(req.studentKey);',
         '    const now = Date.now();',
         '    Object.keys(tokens).forEach(function (k) {',
         '      const t = tokens[k];',
         '      if (!t) { delete tokens[k]; return; }',
         '      const expiredOverDay = t.expiresAt && (t.expiresAt + 24 * 60 * 60 * 1000 < now);',
         '      const samePdf = (req.fileId && t.fileId === req.fileId) || (t.pdfFileName === req.pdfFileName);',
-        '      const sameStudent = t.folderId === req.folderId && samePdf && t.studentKey === req.studentKey;',
+        '      const sameStudent = t.folderId === req.folderId && samePdf && t.sid === sid;',
         '      if (expiredOverDay || sameStudent) delete tokens[k];',
         '    });',
         '    const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "").substring(0, 32);',
         '    const expiresAt = now + TOKEN_EXPIRE_DAYS * 24 * 60 * 60 * 1000;',
-        '    tokens[token] = {',
+        '    tokens[tokenId(token)] = sealToken({',
         '      folderId: req.folderId, fileId: req.fileId || "", pdfFileName: req.pdfFileName, studentKey: req.studentKey,',
         '      banNo: req.banNo, name: req.name, docSummary: req.docSummary || "학급별 출결현황 확인",',
         '      domains: req.domains || [], detailLogs: req.detailLogs || [], total: req.total || "-",',
-        '      createdAt: new Date().toISOString(), expiresAt: expiresAt, signedAt: null',
-        '    };',
+        '      createdAt: new Date().toISOString(), expiresAt: expiresAt',
+        '    });',
         '    writeJsonFile(root, TOKEN_FILE_NAME, tokens);',
         '    return jsonRes({ ok: true, token: token, expiresAt: expiresAt });',
         '  } finally { lock.releaseLock(); }',
@@ -2734,37 +3017,39 @@
         '',
         'function handleCheckRemoteToken(token) {',
         '  if (!token) return jsonRes({ ok: false, error: "링크 토큰이 없습니다." });',
-        '  const tokens = readJsonFile(ensureRootFolder(), TOKEN_FILE_NAME);',
-        '  const rec = tokens[token];',
+        '  const tokens = readTokens(ensureRootFolder());',
+        '  const rec = tokens[tokenId(token)];',
         '  if (!rec) return jsonRes({ ok: false, error: "존재하지 않거나 만료된 링크입니다." });',
         '  if (rec.expiredByClassroom) {',
         '    const doneTime = formatKstDateTime(rec.signedAt);',
         '    return jsonRes({ ok: false, error: "이미 서명이 완료되어 자동으로 만료된 링크입니다." + (doneTime ? " (완료 시각: " + doneTime + ")" : "") });',
         '  }',
         '  if (rec.expiresAt && rec.expiresAt < Date.now()) return jsonRes({ ok: false, error: "유효기간(7일)이 만료된 링크입니다." });',
-        '  return jsonRes({ ok: true, docSummary: rec.docSummary || "학급별 출결현황 확인" });',
+        '  return jsonRes({ ok: true, docSummary: openMeta(rec.meta).docSummary || "학급별 출결현황 확인" });',
         '}',
         '',
         'function handleVerifyRemoteStudent(token, inputName) {',
-        '  const tokens = readJsonFile(ensureRootFolder(), TOKEN_FILE_NAME);',
-        '  const rec = tokens[token];',
+        '  const tokens = readTokens(ensureRootFolder());',
+        '  const rec = tokens[tokenId(token)];',
         '  if (!rec) return jsonRes({ ok: false, error: "존재하지 않거나 만료된 링크입니다." });',
         '  if (rec.expiredByClassroom) {',
         '    const doneTime = formatKstDateTime(rec.signedAt);',
         '    return jsonRes({ ok: false, error: "이미 서명이 완료되어 자동으로 만료된 링크입니다." + (doneTime ? " (완료 시각: " + doneTime + ")" : "") });',
         '  }',
         '  if (rec.expiresAt && rec.expiresAt < Date.now()) return jsonRes({ ok: false, error: "유효기간(7일)이 만료된 링크입니다." });',
-        '  if (String(inputName || "").replace(/\\s+/g, "") !== String(rec.name || "").replace(/\\s+/g, "")) {',
+        '  const m = openMeta(rec.meta);',
+        '  if (String(inputName || "").replace(/\\s+/g, "") !== String(m.name || "").replace(/\\s+/g, "")) {',
         '    return jsonRes({ ok: false, error: "성명이 일치하지 않습니다. 정확히 다시 입력해 주세요." });',
         '  }',
         '  const allSigs = readJsonFile(DriveApp.getFolderById(rec.folderId), SIG_FILE_NAME);',
         '  const bucket = getSigBucket(allSigs, rec.fileId, rec.pdfFileName);',
-        '  const savedSig = bucket[rec.studentKey];',
+        '  const savedSig = findSignature(bucket, m.studentKey);',
         '  const kstSignedAt = formatKstDateTime(rec.signedAt || (savedSig && savedSig.updatedAt ? savedSig.updatedAt : ""));',
         '  return jsonRes({',
-        '    ok: true, banNo: rec.banNo, name: rec.name, docSummary: rec.docSummary,',
-        '    domains: rec.domains, detailLogs: rec.detailLogs || [], total: rec.total, alreadySigned: Boolean(savedSig),',
-        '    signedAt: kstSignedAt',
+        '    ok: true, banNo: m.banNo, name: m.name, docSummary: m.docSummary,',
+        '    domains: m.domains, detailLogs: m.detailLogs || [], total: m.total, alreadySigned: Boolean(savedSig),',
+        '    signedAt: kstSignedAt,',
+        '    studentAesKey: savedSig ? "" : Utilities.base64Encode(hmacBytes("stu|" + m.studentKey))',
         '  });',
         '}',
         '',
@@ -2773,16 +3058,21 @@
         '  if (!lock.tryLock(15000)) return jsonRes({ ok: false, error: "서버가 혼잡합니다. 잠시 후 다시 눌러주세요." });',
         '  try {',
         '    const root = ensureRootFolder();',
-        '    const tokens = readJsonFile(root, TOKEN_FILE_NAME);',
-        '    const rec = tokens[token];',
+        '    const tokens = readTokens(root);',
+        '    const rec = tokens[tokenId(token)];',
         '    if (!rec) return jsonRes({ ok: false, error: "존재하지 않거나 만료된 링크입니다." });',
         '    if (rec.expiredByClassroom) {',
         '      const doneTime = formatKstDateTime(rec.signedAt);',
         '      return jsonRes({ ok: false, alreadySigned: true, signedAt: doneTime, error: "이미 서명이 완료되어 자동으로 만료된 링크입니다." });',
         '    }',
         '    if (rec.expiresAt && rec.expiresAt < Date.now()) return jsonRes({ ok: false, error: "유효기간(7일)이 만료된 링크입니다." });',
-        '    if (String(inputName || "").replace(/\\s+/g, "") !== String(rec.name || "").replace(/\\s+/g, "")) {',
+        '    const m = openMeta(rec.meta);',
+        '    if (String(inputName || "").replace(/\\s+/g, "") !== String(m.name || "").replace(/\\s+/g, "")) {',
         '      return jsonRes({ ok: false, error: "본인 확인 정보가 일치하지 않습니다." });',
+        '    }',
+        '    const encrypted = Boolean(signature && typeof signature.enc === "string");',
+        '    if (!signature || (encrypted ? signature.enc.length > 500000 : !Array.isArray(signature.strokes))) {',
+        '      return jsonRes({ ok: false, error: "잘못된 서명 요청입니다." });',
         '    }',
         '    const folder = DriveApp.getFolderById(rec.folderId);',
         '    const allSigs = readJsonFile(folder, SIG_FILE_NAME);',
@@ -2792,7 +3082,7 @@
         '',
         '    // 서버 덮어쓰기 차단: 이미 등록된 서명이 있으면 덮어쓰지 않고 즉시 차단',
         '    const bucket = getSigBucket(allSigs, rec.fileId, rec.pdfFileName);',
-        '    const existingSig = bucket[rec.studentKey];',
+        '    const existingSig = findSignature(bucket, m.studentKey);',
         '    if (existingSig) {',
         '      const existingTime = formatKstDateTime(existingSig.updatedAt || rec.signedAt);',
         '      return jsonRes({',
@@ -2804,10 +3094,9 @@
         '    }',
         '',
         '    const kstNow = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");',
-        '    allSigs[targetKey][rec.studentKey] = {',
-        '      banNo: rec.banNo, name: rec.name, strokes: signature.strokes || [],',
-        '      aspect: signature.aspect || 2.2, updatedAt: kstNow',
-        '    };',
+        '    putSignature(allSigs[targetKey], m.studentKey, encrypted ? signature : {',
+        '      banNo: m.banNo, name: m.name, strokes: signature.strokes, aspect: signature.aspect || 2.2',
+        '    }, kstNow);',
         '    writeJsonFile(folder, SIG_FILE_NAME, allSigs);',
         '    rec.signedAt = kstNow;',
         '    writeJsonFile(root, TOKEN_FILE_NAME, tokens);',
@@ -2819,10 +3108,10 @@
         '      if (cfg.notifyEnabled !== false && toEmail) {',
         '        MailApp.sendEmail({',
         '          to: toEmail,',
-        '          subject: "[출결확인 원격 서명 완료] " + rec.banNo + "번 " + rec.name,',
+        '          subject: "[출결확인 원격 서명 완료] " + m.banNo + "번 " + m.name,',
         '          body: "학생의 출결현황 확인 및 전자서명이 완료되었습니다.\\n\\n"',
-        '            + "- 문서: " + (rec.docSummary || rec.pdfFileName) + "\\n"',
-        '            + "- 학생: " + rec.banNo + "번 " + rec.name + "\\n"',
+        '            + "- 문서: " + (m.docSummary || rec.pdfFileName) + "\\n"',
+        '            + "- 학생: " + m.banNo + "번 " + m.name + "\\n"',
         '            + "- 제출 시각: " + kstNow',
         '        });',
         '      }',
@@ -2977,6 +3266,8 @@
           mode: 'locked',
           gasUrl: DEFAULT_GAS_URL || '',
           password: '',
+          fileKey: '',           // Code.gs가 로그인한 교사에게만 주는 열쇠 (메모리에만 보관)
+          sessionKey: '',        // 로그인이 막힌 동안에도 이미 로그인한 기기는 계속 쓰게 하는 값
           folders: [],
           selectedFolderId: '',
           pdfs: [],
@@ -3066,6 +3357,18 @@
         btnToggleHideReason: document.getElementById('btnToggleHideReason'),
         attChipsWrap: document.getElementById('attChipsWrap'),
         attDetailList: document.getElementById('attDetailList'),
+        btnUploadSourcePdf: document.getElementById('btnUploadSourcePdf'),
+        sourcePdfInput: document.getElementById('sourcePdfInput'),
+        unprotectedBar: document.getElementById('unprotectedBar'),
+        btnProtectPdf: document.getElementById('btnProtectPdf'),
+        btnProtectAll: document.getElementById('btnProtectAll'),
+        btnProtectAllBar: document.getElementById('btnProtectAllBar'),
+        protectAllModal: document.getElementById('protectAllModal'),
+        protectAllTitle: document.getElementById('protectAllTitle'),
+        protectAllStatus: document.getElementById('protectAllStatus'),
+        btnCloseProtectAll: document.getElementById('btnCloseProtectAll'),
+        btnUnprotect: document.getElementById('btnUnprotect'),
+        unprotectInput: document.getElementById('unprotectInput'),
         orphanRecoveryBar: document.getElementById('orphanRecoveryBar'),
         orphanRecoveryActions: document.getElementById('orphanRecoveryActions'),
 
@@ -3342,7 +3645,7 @@
         const res = await fetch(state.gasUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action, password: state.password, ...extraPayload }),
+          body: JSON.stringify({ action, password: state.password, sessionKey: state.sessionKey, ...extraPayload }),
           redirect: 'follow'
         });
         if (!res.ok) throw new Error(`서버 응답 오류 (HTTP ${res.status})`);
@@ -3354,6 +3657,157 @@
         }
         if (!data.ok) throw new Error(data.error || '요청 처리에 실패했습니다.');
         return data;
+      }
+
+      /* =======================================================================
+         보호 PDF · 서명 암호화 (HMAC-SHA256으로 용도별 열쇠를 만들고 AES-GCM으로 암호화)
+         ======================================================================= */
+      const PROTECTED_ATTACHMENT = 'att-esign.enc';
+      const utf8 = new TextEncoder();
+
+      /** Code.gs의 hmacBytes()와 같은 값을 내야 함 */
+      async function deriveKeyBytes(label) {
+        const k = await crypto.subtle.importKey('raw', utf8.encode(state.fileKey), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+        return new Uint8Array(await crypto.subtle.sign('HMAC', k, utf8.encode(label)));
+      }
+
+      const importAesKey = (bytes) => crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
+
+      /** 결과: 12바이트 IV + 암호문 */
+      async function encryptBytes(keyBytes, data) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await importAesKey(keyBytes), data));
+        const out = new Uint8Array(12 + ct.length);
+        out.set(iv);
+        out.set(ct, 12);
+        return out;
+      }
+      async function decryptBytes(keyBytes, data) {
+        return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, await importAesKey(keyBytes), data.slice(12)));
+      }
+      const encryptJson = async (keyBytes, obj) => uint8ArrayToBase64(await encryptBytes(keyBytes, utf8.encode(JSON.stringify(obj))));
+      const decryptJson = async (keyBytes, b64) => JSON.parse(new TextDecoder().decode(await decryptBytes(keyBytes, base64ToUint8Array(b64))));
+
+      const signatureAesKey = (studentKey) => deriveKeyBytes(`stu|${studentKey}`);
+
+      /** 드라이브의 서명 데이터를 화면용으로 변환. 평문 키("번호|이름")는 예전 버전이 저장한 서명 */
+      async function decodeStoredSignatures(stored, students) {
+        const signatures = {};
+        let unreadCount = 0;
+        for (const [key, sig] of Object.entries(stored)) {
+          if (key.includes('|')) signatures[key] = sig;
+        }
+        if (!state.fileKey) return { signatures, unreadCount };
+        for (const st of students) {
+          const key = getStudentKey(st);
+          const rec = stored[uint8ArrayToBase64(await deriveKeyBytes(`sid|${key}`))];
+          if (!rec) continue;
+          // 한 서명이 손상돼도 나머지는 열리도록 건너뛰고 개수만 알림
+          try {
+            signatures[key] = { ...(await decryptJson(await signatureAesKey(key), rec.enc)), updatedAt: rec.updatedAt };
+          } catch (_) { unreadCount++; }
+        }
+        return { signatures, unreadCount };
+      }
+
+      /** 예전 버전이 평문으로 남긴 서명을 암호문으로 교체. 실패해도 평문이 그대로 남아 다음에 열 때 다시 시도함 */
+      async function sealLegacyData(stored, fileId = state.selectedFileId) {
+        const plain = Object.entries(stored).filter(([key]) => key.includes('|'));
+        if (!state.fileKey || plain.length === 0) return;
+        const target = { folderId: state.selectedFolderId, fileId };
+        try {
+          const encrypted = {};
+          for (const [key, sig] of plain) {
+            const aes = await signatureAesKey(key);
+            const enc = await encryptJson(aes, sig);
+            if (JSON.stringify(await decryptJson(aes, enc)) !== JSON.stringify(sig)) throw new Error('암호화 확인 실패');
+            encrypted[key] = { enc, updatedAt: sig.updatedAt || '' };
+          }
+          await callGasApi('sealLegacyData', { ...target, encrypted });
+        } catch (err) {
+          console.warn('기존 서명 암호화 실패:', err);
+        }
+      }
+
+      /** 암호화된 이전 서명을 학생별 목록으로 풂. 예전 평문 서명은 그대로 합침 */
+      async function decodePrevHistory(history, students) {
+        const out = {};
+        for (const [key, list] of Object.entries(history)) {
+          if (key.includes('|')) out[key] = list;
+        }
+        if (!state.fileKey || Object.keys(history).every(key => key.includes('|'))) return out;
+        const addSealed = async (key) => {
+          const sealed = history[uint8ArrayToBase64(await deriveKeyBytes(`sid|${key}`))];
+          if (!sealed) return false;
+          const aes = await signatureAesKey(key);
+          const list = [...(out[key] || [])];
+          for (const item of sealed) {
+            try { list.push({ ...item, ...(await decryptJson(aes, item.enc)), updatedAt: item.updatedAt }); } catch (_) {}
+          }
+          list.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+          const seen = new Set();
+          out[key] = list.filter(item => {
+            const print = JSON.stringify(item.strokes && item.strokes.length > 0 ? item.strokes : item.dataUrl);
+            return !seen.has(print) && seen.add(print);
+          }).slice(0, 6);
+          return true;
+        };
+        for (const st of students) {
+          if (await addSealed(getStudentKey(st)) || out[getStudentKey(st)]) continue;
+          // 전입·전출로 번호가 바뀐 학생: 암호화된 키로는 이름만 찾을 수 없어 번호를 바꿔 가며 확인
+          await Promise.all(Array.from({ length: 60 }, (_, i) => addSealed(`${i + 1}|${st.name.trim()}`)));
+        }
+        return out;
+      }
+
+      /** 겉에는 안내 한 장, 안에는 암호화한 원본을 첨부한 PDF */
+      async function buildProtectedPdf(plainBytes) {
+        const c = document.createElement('canvas');
+        c.width = 1190;
+        c.height = 842;
+        const g = c.getContext('2d');
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, c.width, c.height);
+        g.textAlign = 'center';
+        g.fillStyle = '#0f172a';
+        g.font = '900 54px sans-serif';
+        g.fillText('🔒 보호된 문서입니다', c.width / 2, 380);
+        g.fillStyle = '#475569';
+        g.font = '700 30px sans-serif';
+        g.fillText('개인정보 보호를 위해 내용을 표시하지 않습니다.', c.width / 2, 450);
+        g.fillText('출결 전자서명 프로그램에 로그인해 열어 주세요.', c.width / 2, 495);
+
+        const doc = await window.PDFLib.PDFDocument.create();
+        const png = await doc.embedPng(c.toDataURL('image/png'));
+        doc.addPage([595, 421]).drawImage(png, { x: 0, y: 0, width: 595, height: 421 });
+        await doc.attach(await encryptBytes(await deriveKeyBytes('pdf'), plainBytes), PROTECTED_ATTACHMENT, { mimeType: 'application/octet-stream' });
+        const out = await doc.save();
+
+        // 원본을 지우기 전에 다시 풀리는지 확인
+        const back = (await openMaybeProtected(out)).bytes;
+        if (back.length !== plainBytes.length || back.some((b, i) => b !== plainBytes[i])) throw new Error('보호 파일 검증에 실패했습니다.');
+        return out;
+      }
+
+      async function openMaybeProtected(bytes) {
+        const doc = await loadPdfDocumentSafe(bytes);
+        const att = (await doc.getAttachments() || {})[PROTECTED_ATTACHMENT];
+        doc.destroy();
+        if (!att) return { bytes, isProtected: false };
+        if (!state.fileKey) throw new Error('보호된 PDF입니다. 구글 드라이브에 연결(로그인)한 뒤 열어 주세요.');
+        try {
+          return { bytes: await decryptBytes(await deriveKeyBytes('pdf'), att.content), isProtected: true };
+        } catch (_) {
+          throw new Error('이 프로그램의 열쇠로 풀 수 없는 보호 PDF입니다.');
+        }
+      }
+
+      /** 새 기능은 최신 Code.gs가 필요 */
+      function requireFileKey() {
+        if (state.fileKey) return true;
+        showToast('Code.gs가 이전 버전입니다. 안내에 따라 한 번만 업데이트해 주세요.', 'error');
+        gasGuideModal.classList.remove('hidden');
+        return false;
       }
 
       /* =======================================================================
@@ -4135,13 +4589,16 @@
           state.prevSigHistory = {};
           return;
         }
+        const fileId = state.selectedFileId;
         try {
           const res = await callGasApi('loadPreviousSignatures', {
             excludeFolderId: state.selectedFolderId,
             excludeFileId: state.selectedFileId,
             excludeFileName: state.pdfFileName
           });
-          state.prevSigHistory = (res && res.history && typeof res.history === 'object') ? res.history : {};
+          const history = await decodePrevHistory(res.history || {}, state.students);
+          if (state.selectedFileId !== fileId) return;
+          state.prevSigHistory = history;
           if (state.students[state.currentIndex]) {
             updatePrevSigButtons(state.students[state.currentIndex]);
           }
@@ -4283,8 +4740,12 @@ let attBgSyncQueue = Promise.resolve();
         attPendingBgSyncCount++;
         setSyncBadge('syncing', `⏳ 드라이브 저장 중 (${attPendingBgSyncCount})...`);
 
-        attBgSyncQueue = attBgSyncQueue
-          .then(() => callGasApi('saveSignature', payload))
+        // fileKey가 없으면 이전 버전 Code.gs이므로 예전 형식으로 저장
+        const signature = state.fileKey
+          ? signatureAesKey(payload.studentKey).then(k => encryptJson(k, payload.signature)).then(enc => ({ enc }))
+          : Promise.resolve(payload.signature);
+        attBgSyncQueue = Promise.all([signature, attBgSyncQueue])
+          .then(([sig]) => callGasApi('saveSignature', { ...payload, signature: sig }))
           .then(() => {
             attPendingBgSyncCount = Math.max(0, attPendingBgSyncCount - 1);
             if (attPendingBgSyncCount === 0) {
@@ -4404,7 +4865,7 @@ let attBgSyncQueue = Promise.resolve();
         }
       }
 
-      async function onFolderChanged(folderId) {
+      async function onFolderChanged(folderId, openFileId = '') {
         stopAllVoiceCall();
         state.selectedFolderId = folderId;
         state.selectedFileId = '';
@@ -4414,6 +4875,7 @@ let attBgSyncQueue = Promise.resolve();
         state.prevSigHistory = {};
         els.btnOpenPreview.disabled = true;
         els.btnRenamePdf.classList.add('hidden');
+        els.unprotectedBar.classList.add('hidden');
         els.orphanRecoveryBar.classList.add('hidden');
         els.topProgressBadge.classList.add('hidden');
 
@@ -4439,8 +4901,9 @@ let attBgSyncQueue = Promise.resolve();
           }
           els.pdfSelect.disabled = state.pdfs.length === 0;
           if (state.pdfs.length > 0) {
-            els.pdfSelect.value = state.pdfs[0].id;
-            await onPdfSelectedFromDrive(state.pdfs[0].id);
+            const fileId = openFileId || state.pdfs[0].id;
+            els.pdfSelect.value = fileId;
+            await onPdfSelectedFromDrive(fileId);
           } else {
             setEmptyStage('📄', '이 폴더에 PDF 파일이 없습니다', '출결현황 PDF를 업로드한 뒤 새로고침(🔄)을 눌러주세요.');
           }
@@ -4496,14 +4959,15 @@ let attBgSyncQueue = Promise.resolve();
             fileId
           });
 
-          const bytes = base64ToUint8Array(data.pdfBase64);
+          const { bytes, isProtected } = await openMaybeProtected(base64ToUint8Array(data.pdfBase64));
           const parsed = await parseAttendancePdf(bytes);
+          const decoded = await decodeStoredSignatures(data.signatures || {}, parsed.students);
 
           state.pdfBytes = bytes;
           state.pdfFileName = data.fileName;
           state.docMeta = parsed.meta;
           state.students = parsed.students;
-          state.signatures = data.signatures || {};
+          state.signatures = decoded.signatures;
           state.orphanedRecords = Array.isArray(data.orphanedRecords) ? data.orphanedRecords : [];
           state.prevSigHistory = {};
           state.sheetConnected = false;
@@ -4519,6 +4983,7 @@ let attBgSyncQueue = Promise.resolve();
 
           els.btnOpenPreview.disabled = false;
           els.btnRenamePdf.classList.remove('hidden');
+          els.unprotectedBar.classList.toggle('hidden', isProtected);
           renderOrphanRecoveryBar();
           els.emptyStage.classList.add('hidden');
           els.studentView.classList.remove('hidden');
@@ -4531,6 +4996,8 @@ let attBgSyncQueue = Promise.resolve();
 
           const targetCount = state.students.filter(s => s.hasAttendance).length;
           showToast(`${data.fileName} 로드 완료 (출결 대상 ${targetCount}명)`, 'success');
+          if (decoded.unreadCount > 0) showToast(`읽지 못한 서명이 ${decoded.unreadCount}건 있습니다.`, 'error');
+          sealLegacyData(data.signatures || {});
         } catch (err) {
           showToast(`PDF 불러오기 실패: ${err.message}`, 'error');
           setEmptyStage('⚠️', 'PDF를 불러오지 못했습니다', err.message);
@@ -4541,7 +5008,7 @@ let attBgSyncQueue = Promise.resolve();
         if (!file) return;
         stopAllVoiceCall();
         try {
-          const bytes = new Uint8Array(await file.arrayBuffer());
+          const { bytes } = await openMaybeProtected(new Uint8Array(await file.arrayBuffer()));
           const parsed = await parseAttendancePdf(bytes);
 
           state.mode = 'offline';
@@ -4562,6 +5029,7 @@ let attBgSyncQueue = Promise.resolve();
           els.btnOpenUnifiedSettings.classList.add('hidden');
           els.btnRenamePdf.classList.add('hidden');
           els.orphanRecoveryBar.classList.add('hidden');
+          els.unprotectedBar.classList.add('hidden');
           els.btnOpenPreview.disabled = false;
           els.emptyStage.classList.add('hidden');
           els.studentView.classList.remove('hidden');
@@ -4908,6 +5376,7 @@ let attBgSyncQueue = Promise.resolve();
         let rCurStroke = null;
         let rPointerId = null;
         let verifiedName = '';
+        let verified = null;
 
         function resizeRemoteCanvas() {
           const rect = rCanvas.getBoundingClientRect();
@@ -5012,6 +5481,7 @@ let attBgSyncQueue = Promise.resolve();
           try {
             const res = await callRemoteGas('verifyRemoteStudent', { inputName });
             verifiedName = inputName;
+            verified = res;
             verifyCard.classList.add('hidden');
             signPanel.classList.remove('hidden');
 
@@ -5057,10 +5527,12 @@ let attBgSyncQueue = Promise.resolve();
           try {
             const rect = rCanvas.getBoundingClientRect();
             const aspect = rect.height > 0 ? Number((rect.width / rect.height).toFixed(3)) : 2.2;
-            await callRemoteGas('submitRemoteSignature', {
-              inputName: verifiedName,
-              signature: { strokes: rStrokes, aspect, updatedAt: formatNowKst() }
-            });
+            const plainSig = { banNo: verified.banNo, name: verified.name, strokes: rStrokes, aspect };
+            // 이전 버전 Code.gs는 studentAesKey를 주지 않으므로 예전 형식으로 제출
+            const signature = verified.studentAesKey
+              ? { enc: await encryptJson(base64ToUint8Array(verified.studentAesKey), plainSig) }
+              : plainSig;
+            await callRemoteGas('submitRemoteSignature', { inputName: verifiedName, signature });
             signPanel.classList.add('hidden');
             doneCard.classList.remove('hidden');
           } catch (err) {
@@ -5081,6 +5553,10 @@ let attBgSyncQueue = Promise.resolve();
       /* =======================================================================
          로그인 및 이벤트 바인딩
          ======================================================================= */
+      function loadCachedLogin() {
+        try { return JSON.parse(localStorage.getItem(AUTH_CACHE_KEY) || 'null') || {}; } catch (_) { return {}; }
+      }
+
       async function attemptCloudLogin(url, pw, silent = false) {
         if (!silent) {
           els.loginErrorBox.classList.add('hidden');
@@ -5090,12 +5566,14 @@ let attBgSyncQueue = Promise.resolve();
         try {
           state.gasUrl = url;
           state.password = pw;
+          const cached = loadCachedLogin();
+          state.sessionKey = cached.url === url && cached.pw === pw ? cached.sk : '';
           state.mode = 'cloud';
           await loadServerConfig(true);
           await loadFoldersFromDrive();
 
           if (els.chkRememberLogin.checked) {
-            try { localStorage.setItem(AUTH_CACHE_KEY, JSON.stringify({ url, pw })); } catch (_) {}
+            try { localStorage.setItem(AUTH_CACHE_KEY, JSON.stringify({ url, pw, sk: state.sessionKey })); } catch (_) {}
           } else {
             try { localStorage.removeItem(AUTH_CACHE_KEY); } catch (_) {}
           }
@@ -5106,6 +5584,9 @@ let attBgSyncQueue = Promise.resolve();
           els.offlineControls.classList.add('hidden');
           els.btnOpenUnifiedSettings.classList.remove('hidden');
           if (!silent) showToast('구글 드라이브에 연결되었습니다.', 'success');
+          if (state.fileKey && ['', '1234'].includes(state.serverConfig.password)) {
+            showToast('⚠️ 비밀번호가 없거나 초기값(1234)입니다. [⚙️ 통합 설정]에서 8자 이상으로 정해 주세요.', 'info');
+          }
         } catch (err) {
           state.password = '';
           state.mode = 'locked';
@@ -5370,16 +5851,16 @@ let attBgSyncQueue = Promise.resolve();
       });
 
       els.btnUploadDrivePdf.addEventListener('click', async () => {
-        if (state.mode !== 'cloud') return;
+        if (state.mode !== 'cloud' || !requireFileKey()) return;
         els.btnUploadDrivePdf.disabled = true;
         els.btnUploadDrivePdf.textContent = '⏳ 업로드 중...';
         try {
           const bytes = state.lastSignedPdfBytes || (await buildSignedPdfBytes());
-          const pdfBase64 = uint8ArrayToBase64(bytes);
+          const pdfBase64 = uint8ArrayToBase64(await buildProtectedPdf(bytes));
           const baseName = (state.pdfFileName || '학급별출결현황.pdf').replace(/\.pdf$/i, '');
           const outFileName = `${baseName}_서명완료.pdf`;
           await callGasApi('uploadSignedPdf', { folderId: state.selectedFolderId, fileName: outFileName, pdfBase64 });
-          showToast(`"${outFileName}"이 드라이브 [_서명완료_PDF] 폴더에 저장되었습니다!`, 'success');
+          showToast(`"${outFileName}"이 드라이브 [_서명완료_PDF] 폴더에 보호 PDF로 저장되었습니다!`, 'success');
         } catch (err) {
           showToast(`업로드 실패: ${err.message}`, 'error');
         } finally {
@@ -5388,19 +5869,169 @@ let attBgSyncQueue = Promise.resolve();
         }
       });
 
+      function downloadPdf(bytes, fileName) {
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1200);
+      }
+
+      /** 평문 PDF를 보호 PDF로 드라이브에 저장하고 엶. replaceFileId가 있으면 서명을 이어받음 */
+      async function saveAsProtected(btn, plainBytes, fileName, replaceFileId) {
+        const folderId = state.selectedFolderId;
+        const orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = '⏳';
+        try {
+          await attBgSyncQueue; // 아직 저장 중인 서명이 이전 파일에 남지 않도록 기다림
+          const res = await callGasApi('saveProtectedPdf', {
+            folderId,
+            fileName,
+            pdfBase64: uint8ArrayToBase64(await buildProtectedPdf(plainBytes)),
+            replaceFileId
+          });
+          await onFolderChanged(folderId, res.fileId);
+          showToast(replaceFileId ? '🔒 보호 파일로 바꿨습니다. 드라이브 휴지통도 비워 주세요.' : '🔒 보호해서 드라이브에 올렸습니다.', 'success');
+        } catch (err) {
+          showToast(`보호 파일 저장 실패: ${err.message}`, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = orig;
+        }
+      }
+
+      els.btnProtectPdf.addEventListener('click', () => {
+        if (!requireFileKey()) return;
+        openConfirm(
+          '보호 파일로 바꾸기',
+          '이 PDF를 암호화한 보호 파일로 바꾸고, 원본은 드라이브 휴지통으로 옮깁니다. 서명은 그대로 이어집니다. 계속할까요?',
+          () => saveAsProtected(els.btnProtectPdf, state.pdfBytes, state.pdfFileName, state.selectedFileId)
+        );
+      });
+
+      /** 지금 폴더의 평문 PDF를 하나씩 보호 파일로 바꿈. 중간에 끊겨도 파일 단위로 끝나 있어 다시 누르면 남은 것만 이어서 바꿈 */
+      async function protectWholeFolder() {
+        const folderId = state.selectedFolderId;
+        const failed = [];
+        let converted = 0;
+        let already = 0;
+        let openFileId = state.selectedFileId;
+        els.protectAllTitle.textContent = '🔒 보호 파일로 바꾸는 중';
+        els.protectAllStatus.textContent = '준비 중입니다...';
+        els.btnCloseProtectAll.disabled = true;
+        els.protectAllModal.classList.remove('hidden');
+        try {
+          await attBgSyncQueue; // 아직 저장 중인 서명이 이전 파일에 남지 않도록 기다림
+          const { pdfs = [] } = await callGasApi('listPdfs', { folderId });
+          for (const [i, pdf] of pdfs.entries()) {
+            els.protectAllStatus.textContent = `${i + 1} / ${pdfs.length}\n${pdf.name}\n\n끝날 때까지 이 화면을 닫지 마세요.`;
+            try {
+              const data = await callGasApi('loadPdfAndSignatures', { folderId, fileId: pdf.id });
+              const { bytes, isProtected } = await openMaybeProtected(base64ToUint8Array(data.pdfBase64));
+              if (!isProtected) await parseAttendancePdf(bytes); // 출결현황이 아닌 PDF는 오류를 내고 그대로 둠
+              await sealLegacyData(data.signatures || {}, pdf.id);
+              if (isProtected) { already++; continue; }
+              const res = await callGasApi('saveProtectedPdf', {
+                folderId,
+                fileName: data.fileName,
+                pdfBase64: uint8ArrayToBase64(await buildProtectedPdf(bytes)),
+                replaceFileId: pdf.id
+              });
+              if (openFileId === pdf.id) openFileId = res.fileId;
+              converted++;
+            } catch (err) {
+              failed.push(`· ${pdf.name}: ${err.message}`);
+            }
+          }
+          await onFolderChanged(folderId, openFileId);
+        } catch (err) {
+          failed.push(`· ${err.message}`);
+        }
+        els.protectAllTitle.textContent = failed.length > 0 ? '⚠️ 일부 파일을 바꾸지 못했습니다' : '✅ 모두 보호했습니다';
+        els.protectAllStatus.textContent = `새로 바꿈 ${converted}개 · 이미 보호됨 ${already}개`
+          + (failed.length > 0 ? `\n\n바꾸지 못한 파일은 원본 그대로 있습니다. 다시 누르면 남은 파일만 바꿉니다.\n${failed.join('\n')}` : '')
+          + (converted > 0 ? '\n\n파일별 서명을 확인한 뒤 드라이브 휴지통을 비워 주세요.' : '');
+        els.btnCloseProtectAll.disabled = false;
+      }
+
+      for (const btn of [els.btnProtectAll, els.btnProtectAllBar]) {
+        btn.addEventListener('click', () => {
+          if (!requireFileKey()) return;
+          if (!state.selectedFolderId) { showToast('폴더를 먼저 선택해 주세요.', 'error'); return; }
+          closeUnifiedModal();
+          const folder = state.folders.find(f => f.id === state.selectedFolderId);
+          openConfirm(
+            '폴더 전체를 보호 파일로 바꾸기',
+            `"${folder ? folder.name : '현재'}" 폴더의 PDF ${state.pdfs.length}개를 차례로 보호 파일로 바꾸고, 원본은 드라이브 휴지통으로 옮깁니다. 서명은 그대로 이어집니다. 다른 기기에서 서명을 받는 중이 아닐 때 해 주세요. 계속할까요?`,
+            protectWholeFolder
+          );
+        });
+      }
+      els.btnCloseProtectAll.addEventListener('click', () => els.protectAllModal.classList.add('hidden'));
+
+      els.btnUploadSourcePdf.addEventListener('click', () => {
+        if (!requireFileKey()) return;
+        if (!state.selectedFolderId) { showToast('저장할 폴더를 먼저 선택해 주세요.', 'error'); return; }
+        els.sourcePdfInput.value = '';
+        els.sourcePdfInput.click();
+      });
+      els.sourcePdfInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const { bytes } = await openMaybeProtected(new Uint8Array(await file.arrayBuffer()));
+          const { students } = await parseAttendancePdf(bytes);
+          const upload = (replaceFileId) => saveAsProtected(els.btnUploadSourcePdf, bytes, file.name, replaceFileId);
+          // 이름 비교: 맥에서 만든 파일은 한글 자모가 풀려 있음
+          const sameName = (name) => name.normalize('NFC') === file.name.normalize('NFC');
+          if (!state.pdfs.some(p => sameName(p.name))) { await upload(); return; }
+
+          const openKeys = new Set(state.students.map(getStudentKey));
+          if (!sameName(state.pdfFileName) || !students.some(st => openKeys.has(getStudentKey(st)))) {
+            throw new Error('같은 이름의 파일이 이미 있습니다. 출결을 고친 파일이면 그 PDF를 먼저 연 뒤 올리고, 다른 문서면 파일 이름을 바꿔 주세요.');
+          }
+          const detailsOf = (list) => new Map(list.map(st => [getStudentKey(st), JSON.stringify([st.hasAttendance, st.details])]));
+          const before = detailsOf(state.students);
+          const after = detailsOf(students);
+          const changed = state.students
+            .filter(st => state.signatures[getStudentKey(st)] && before.get(getStudentKey(st)) !== after.get(getStudentKey(st)))
+            .map(st => `${st.banNo}번 ${st.name}`);
+          openConfirm(
+            '수정된 PDF로 바꾸기',
+            `지금 열려 있는 "${state.pdfFileName}"을 새로 고른 파일로 바꿉니다. 받은 서명은 이어집니다. ${changed.length > 0 ? `출결이 달라진 ${changed.join(', ')} 학생은 기존 서명을 지우고 다시 받아 주세요. ` : ''}계속할까요?`,
+            () => upload(state.selectedFileId)
+          );
+        } catch (err) {
+          showToast(`PDF 올리기 실패: ${err.message}`, 'error');
+        }
+      });
+
+      els.btnUnprotect.addEventListener('click', () => {
+        if (!requireFileKey()) return;
+        els.unprotectInput.value = '';
+        els.unprotectInput.click();
+      });
+      els.unprotectInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const { bytes, isProtected } = await openMaybeProtected(new Uint8Array(await file.arrayBuffer()));
+          if (!isProtected) throw new Error('보호된 PDF가 아닙니다.');
+          downloadPdf(bytes, file.name);
+        } catch (err) {
+          showToast(`내려받기 실패: ${err.message}`, 'error');
+        }
+      });
+
+      // 보조 저장: 교사 개인 PC용 로컬 다운로드
       els.btnLocalDownloadPdf.addEventListener('click', async () => {
         try {
           const bytes = state.lastSignedPdfBytes || (await buildSignedPdfBytes());
-          const blob = new Blob([bytes], { type: 'application/pdf' });
-          const url = URL.createObjectURL(blob);
-          const baseName = (state.pdfFileName || '학급별출결현황.pdf').replace(/\.pdf$/i, '');
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `${baseName}_서명완료.pdf`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1200);
+          downloadPdf(bytes, `${(state.pdfFileName || '학급별출결현황.pdf').replace(/\.pdf$/i, '')}_서명완료.pdf`);
           showToast('로컬 다운로드가 시작되었습니다.', 'success');
         } catch (err) {
           showToast(`다운로드 실패: ${err.message}`, 'error');
@@ -5579,7 +6210,8 @@ let attBgSyncQueue = Promise.resolve();
                     fileId: state.selectedFileId,
                     sourceKey: item.key
                   });
-                  state.signatures = res.signatures || {};
+                  state.signatures = (await decodeStoredSignatures(res.signatures || {}, state.students)).signatures;
+                  sealLegacyData(res.signatures || {});
                   state.orphanedRecords = Array.isArray(res.orphanedRecords) ? res.orphanedRecords : [];
                   renderOrphanRecoveryBar();
                   setSyncBadge('ok', '☁️ 동기화됨');
@@ -5673,6 +6305,8 @@ let attBgSyncQueue = Promise.resolve();
       function applyServerConfigToState(cfg) {
         if (!cfg) return;
         state.serverConfig = { ...state.serverConfig, ...cfg };
+        state.fileKey = cfg.fileKey || '';
+        state.sessionKey = cfg.sessionKey || '';
         state.sheetId = cfg.attendanceSheetId || '';
         state.sheetTabName = cfg.attendanceSheetName || '출결';
         if (cfg.pdfOpts && typeof cfg.pdfOpts === 'object') {
@@ -5697,6 +6331,8 @@ let attBgSyncQueue = Promise.resolve();
             return res.config;
           }
         } catch (err) {
+          // 로그인 중 비밀번호 오류를 넘기면 뒤이은 요청까지 실패 횟수로 세어짐
+          if (silent && !err.message.includes('알 수 없는 요청')) throw err;
           // 구버전 Code.gs 호환: 로컬 캐시 시트 설정 폴백
           try {
             const c = JSON.parse(localStorage.getItem(SHEET_CACHE_KEY) || 'null');
@@ -5850,7 +6486,7 @@ let attBgSyncQueue = Promise.resolve();
             applyServerConfigToState(res.config);
             state.password = nextPw;
             if (els.chkRememberLogin.checked) {
-              try { localStorage.setItem(AUTH_CACHE_KEY, JSON.stringify({ url: state.gasUrl, pw: nextPw })); } catch (_) {}
+              try { localStorage.setItem(AUTH_CACHE_KEY, JSON.stringify({ url: state.gasUrl, pw: nextPw, sk: state.sessionKey })); } catch (_) {}
             }
           }
           closeUnifiedModal();
@@ -5894,14 +6530,12 @@ let attBgSyncQueue = Promise.resolve();
       });
 
       // 자동 로그인 캐시 (pw가 빈 문자열인 보안 완화 모드도 지원)
-      try {
-        const cached = JSON.parse(localStorage.getItem(AUTH_CACHE_KEY) || 'null');
-        if (cached && cached.url && typeof cached.pw === 'string') {
-          els.gasUrlInput.value = cached.url;
-          els.passwordInput.value = cached.pw;
-          attemptCloudLogin(cached.url, cached.pw, true);
-        }
-      } catch (_) {}
+      const cachedLogin = loadCachedLogin();
+      if (cachedLogin.url && typeof cachedLogin.pw === 'string') {
+        els.gasUrlInput.value = cachedLogin.url;
+        els.passwordInput.value = cachedLogin.pw;
+        attemptCloudLogin(cachedLogin.url, cachedLogin.pw, true);
+      }
 
       applyUiPrefs();
     })();
