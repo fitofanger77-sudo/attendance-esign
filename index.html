@@ -1274,7 +1274,7 @@
       white-space: pre;
     }
 
-    @media (max-width: 1100px) {
+    @media (max-width: 1279px) {
       .top-bar .btn-label-hide-sm { display: none; }
     }
     @media (max-width: 700px) {
@@ -1360,8 +1360,8 @@
             <option value="">PDF 선택...</option>
           </select>
           <button type="button" id="btnRenamePdf" class="btn btn-dark btn-icon-sm hidden" title="선택한 PDF 파일 이름 변경 (서명 기록 안전 유지)">✏️</button>
-          <button type="button" id="btnUploadSourcePdf" class="btn btn-dark btn-icon-sm" title="나이스 PDF를 암호화해서 드라이브에 올리기" aria-label="PDF 올리기">⬆️</button>
-          <input type="file" id="sourcePdfInput" accept="application/pdf,.pdf" class="hidden" />
+          <button type="button" id="btnUploadSourcePdf" class="btn btn-dark btn-icon-sm" title="나이스에서 받은 PDF를 암호화해서 드라이브에 추가 (여러 개 가능 · 끌어다 놓아도 됨)" aria-label="PDF 추가">⬆️ <span class="btn-label-hide-sm">PDF 추가</span></button>
+          <input type="file" id="sourcePdfInput" accept="application/pdf,.pdf" multiple class="hidden" />
           <button type="button" id="btnRefreshDrive" class="btn btn-dark btn-icon-sm" title="새로고침">🔄</button>
         </div>
 
@@ -1740,7 +1740,7 @@
         <div class="guide-steps">
           <strong style="display:block; margin-bottom:8px; font-size:14px; color:#0f172a;">② 교실 &amp; 모바일 원격 서명 사용법</strong>
           <ul>
-            <li><strong>PDF 업로드:</strong> 상단 <strong>⚙️ 통합 설정</strong>의 <strong>📁 드라이브 폴더 열기</strong>를 눌러 나이스 <strong>학급별출결현황 PDF</strong>를 올린 뒤 새로고침(🔄)을 누르거나, 상단 <strong>⬆️</strong>로 암호화해서 바로 올리면 출결 사항이 있는 학생만 자동 추출됩니다.</li>
+            <li><strong>PDF 추가:</strong> 나이스에서 받은 <strong>학급별출결현황 PDF</strong>를 상단 <strong>⬆️ PDF 추가</strong>로 고르거나 화면에 끌어다 놓으면(여러 개 가능) 올리기 전에 암호화합니다. 파일이 열리면 출결 사항이 있는 학생만 자동 추출됩니다.</li>
             <li><strong>출결 상세 시트 연동 (선택):</strong> <strong>⚙️ 통합 설정</strong>에서 학급 출결 기록 스프레드시트를 선택하면 날짜·교시·사유별 상세 내역이 교실 화면과 학생 원격 링크 화면에 함께 표시됩니다.</li>
             <li><strong>이전 서명 기록 불러오기:</strong> 다른 월·PDF에서 이미 서명한 이력이 있는 학생은 서명란 상단에 <strong>📥 이전 서명 불러오기</strong> 버튼이 자동으로 나타납니다. 불러온 뒤 확인하고 <strong>✓ 서명 저장</strong>을 누르면 반영됩니다.</li>
             <li><strong>모바일 원격 링크:</strong> <code>https://</code> 주소(GitHub Pages 등)로 접속한 상태에서 <strong>🔗 링크 복사</strong>를 누르면 학생에게 보낼 안내 문구와 개별 링크를 바로 복사할 수 있습니다.</li>
@@ -1923,6 +1923,10 @@
         <button type="button" id="btnClosePrevSigModalFoot" class="btn btn-subtle">닫기</button>
       </div>
     </div>
+  </div>
+
+  <div id="dropOverlay" class="hidden" style="position:fixed; inset:0; z-index:9999; pointer-events:none; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,0.72); color:#ffffff; font-size:20px; font-weight:800; text-align:center; padding:20px;">
+    🔒 여기에 놓으면 암호화해서 지금 폴더에 추가합니다
   </div>
 
   <div id="protectAllModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="protectAllTitle">
@@ -3359,6 +3363,7 @@
         attChipsWrap: document.getElementById('attChipsWrap'),
         attDetailList: document.getElementById('attDetailList'),
         btnUploadSourcePdf: document.getElementById('btnUploadSourcePdf'),
+        dropOverlay: document.getElementById('dropOverlay'),
         sourcePdfInput: document.getElementById('sourcePdfInput'),
         unprotectedBar: document.getElementById('unprotectedBar'),
         btnProtectPdf: document.getElementById('btnProtectPdf'),
@@ -4906,7 +4911,7 @@ let attBgSyncQueue = Promise.resolve();
             els.pdfSelect.value = fileId;
             await onPdfSelectedFromDrive(fileId);
           } else {
-            setEmptyStage('📄', '이 폴더에 PDF 파일이 없습니다', '출결현황 PDF를 업로드한 뒤 새로고침(🔄)을 눌러주세요.');
+            setEmptyStage('📄', '이 폴더에 PDF 파일이 없습니다', '상단 ⬆️ 버튼으로 나이스 PDF를 추가하거나, 파일을 이 화면에 끌어다 놓으세요. 암호화해서 저장합니다.');
           }
         } catch (err) {
           showToast(`PDF 목록 로드 실패: ${err.message}`, 'error');
@@ -5884,7 +5889,7 @@ let attBgSyncQueue = Promise.resolve();
       /** 평문 PDF를 보호 PDF로 드라이브에 저장하고 엶. replaceFileId가 있으면 서명을 이어받음 */
       async function saveAsProtected(btn, plainBytes, fileName, replaceFileId) {
         const folderId = state.selectedFolderId;
-        const orig = btn.textContent;
+        const orig = btn.innerHTML;
         btn.disabled = true;
         btn.textContent = '⏳';
         try {
@@ -5901,7 +5906,7 @@ let attBgSyncQueue = Promise.resolve();
           showToast(`보호 파일 저장 실패: ${err.message}`, 'error');
         } finally {
           btn.disabled = false;
-          btn.textContent = orig;
+          btn.innerHTML = orig;
         }
       }
 
@@ -5974,21 +5979,96 @@ let attBgSyncQueue = Promise.resolve();
       }
       els.btnCloseProtectAll.addEventListener('click', () => els.protectAllModal.classList.add('hidden'));
 
+      function canAddPdf() {
+        if (!requireFileKey()) return false;
+        if (state.selectedFolderId) return true;
+        showToast('저장할 폴더를 먼저 선택해 주세요.', 'error');
+        return false;
+      }
+
       els.btnUploadSourcePdf.addEventListener('click', () => {
-        if (!requireFileKey()) return;
-        if (!state.selectedFolderId) { showToast('저장할 폴더를 먼저 선택해 주세요.', 'error'); return; }
+        if (!canAddPdf()) return;
         els.sourcePdfInput.value = '';
         els.sourcePdfInput.click();
       });
-      els.sourcePdfInput.addEventListener('change', async (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
+
+      // 이름 비교: 맥에서 만든 파일은 한글 자모가 풀려 있음
+      const isSameName = (a, b) => a.normalize('NFC') === b.normalize('NFC');
+
+      /** 고른 PDF를 암호화한 뒤에만 드라이브로 보냄 (원본은 이 기기를 벗어나지 않음) */
+      function addPdfFiles(files) {
+        const list = [...files];
+        if (list.length === 0 || !canAddPdf()) return;
+        if (list.length === 1) addOnePdf(list[0]);
+        else addManyPdfs(list);
+      }
+
+      els.sourcePdfInput.addEventListener('change', (e) => addPdfFiles(e.target.files));
+
+      const isAddingFiles = (e) => state.mode === 'cloud' && [...e.dataTransfer.types].includes('Files');
+      window.addEventListener('dragover', (e) => {
+        if (!isAddingFiles(e)) return;
+        e.preventDefault();
+        els.dropOverlay.classList.toggle('hidden', !els.protectAllModal.classList.contains('hidden'));
+      });
+      window.addEventListener('dragleave', (e) => {
+        if (!e.relatedTarget) els.dropOverlay.classList.add('hidden');
+      });
+      window.addEventListener('drop', (e) => {
+        els.dropOverlay.classList.add('hidden');
+        if (!isAddingFiles(e)) return;
+        e.preventDefault();
+        if (els.protectAllModal.classList.contains('hidden') && !els.btnUploadSourcePdf.disabled) addPdfFiles(e.dataTransfer.files);
+      });
+
+      async function addManyPdfs(files) {
+        const folderId = state.selectedFolderId;
+        const names = state.pdfs.map(p => p.name);
+        const failed = [];
+        let added = 0;
+        let openFileId = state.selectedFileId;
+        els.protectAllTitle.textContent = '🔒 암호화해서 올리는 중';
+        els.btnCloseProtectAll.disabled = true;
+        els.protectAllModal.classList.remove('hidden');
         try {
-          const { bytes } = await openMaybeProtected(new Uint8Array(await file.arrayBuffer()));
-          const { students } = await parseAttendancePdf(bytes);
+          await attBgSyncQueue; // 아직 저장 중인 서명을 먼저 끝냄
+          for (const [i, file] of files.entries()) {
+            els.protectAllStatus.textContent = `${i + 1} / ${files.length}\n${file.name}\n\n끝날 때까지 이 화면을 닫지 마세요.`;
+            try {
+              if (names.some(name => isSameName(name, file.name))) throw new Error('같은 이름의 파일이 이미 있어 건너뛰었습니다.');
+              const { bytes } = await readSourcePdf(file);
+              const res = await callGasApi('saveProtectedPdf', {
+                folderId,
+                fileName: file.name,
+                pdfBase64: uint8ArrayToBase64(await buildProtectedPdf(bytes))
+              });
+              names.push(file.name);
+              if (added === 0) openFileId = res.fileId;
+              added++;
+            } catch (err) {
+              failed.push(`· ${file.name}: ${err.message}`);
+            }
+          }
+          if (added > 0) await onFolderChanged(folderId, openFileId);
+        } catch (err) {
+          failed.push(`· ${err.message}`);
+        }
+        els.protectAllTitle.textContent = failed.length > 0 ? '⚠️ 올리지 못한 파일이 있습니다' : '✅ 모두 암호화해서 올렸습니다';
+        els.protectAllStatus.textContent = `올린 파일 ${added}개` + (failed.length > 0 ? `\n\n올리지 못한 파일\n${failed.join('\n')}` : '');
+        els.btnCloseProtectAll.disabled = false;
+      }
+
+      async function readSourcePdf(file) {
+        const { bytes } = await openMaybeProtected(new Uint8Array(await file.arrayBuffer()));
+        const { students } = await parseAttendancePdf(bytes);
+        return { bytes, students };
+      }
+
+      async function addOnePdf(file) {
+        try {
+          const { bytes, students } = await readSourcePdf(file);
           const upload = (replaceFileId) => saveAsProtected(els.btnUploadSourcePdf, bytes, file.name, replaceFileId);
-          // 이름 비교: 맥에서 만든 파일은 한글 자모가 풀려 있음
-          const sameName = (name) => name.normalize('NFC') === file.name.normalize('NFC');
+          const sameName = (name) => isSameName(name, file.name);
           if (!state.pdfs.some(p => sameName(p.name))) { await upload(); return; }
 
           const openKeys = new Set(state.students.map(getStudentKey));
@@ -6007,9 +6087,9 @@ let attBgSyncQueue = Promise.resolve();
             () => upload(state.selectedFileId)
           );
         } catch (err) {
-          showToast(`PDF 올리기 실패: ${err.message}`, 'error');
+          showToast(`PDF 추가 실패: ${err.message}`, 'error');
         }
-      });
+      }
 
       els.btnUnprotect.addEventListener('click', () => {
         if (!requireFileKey()) return;
